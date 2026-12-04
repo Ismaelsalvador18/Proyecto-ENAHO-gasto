@@ -1,0 +1,14 @@
+variable,descripcion
+clave_hogar,Identificador del hogar: conglomerado-vivienda-hogar
+split,"Partición fija por conglomerado: desarrollo, validacion o prueba"
+factor_expansion,Factor de expansión anual de ENAHO (FACTOR07)
+miembros,Número de miembros del hogar (MIEPERHO)
+perceptores,Número de perceptores de ingresos del hogar (PERCEPHO)
+log_gasto_pc,Target: logaritmo del gasto total mensual per cápita (S/ de 2023)
+gasto_pc_mes,Gasto total mensual per cápita en soles (GASHOG2D/12/MIEPERHO)
+log_ingreso_pc,Logaritmo del ingreso neto mensual per cápita (INGHOG2D/12/MIEPERHO)
+dependencia,(menores de 15 + adultos de 65+) / personas de 15 a 64
+tasa_ocupacion,Ocupados (OCU500=1) / personas de 15 a 64
+jefe_educ_anios,"Años de educación del jefe, construidos desde el nivel educativo (P301A)"
+hacinamiento,Miembros del hogar / dormitorios (mínimo un dormitorio)
+nbi_total,Suma de las cinco necesidades básicas insatisfechas (0 a 5)

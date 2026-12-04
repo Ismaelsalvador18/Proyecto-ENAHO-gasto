@@ -1,0 +1,24 @@
+{
+  "fuente": "ENAHO 2023, INEI. Módulos 01, 02, 05 y 34 (sumaria 12g).",
+  "unidad": "hogar",
+  "target": "log(GASHOG2D / 12 / MIEPERHO)",
+  "semilla": 42,
+  "fraccion_prueba": 0.3,
+  "filas": 33886,
+  "hogares_por_split": {
+    "desarrollo": 23715,
+    "prueba": 5091,
+    "validacion": 5080
+  },
+  "conglomerados_por_split": {
+    "desarrollo": 3751,
+    "validacion": 804,
+    "prueba": 804
+  },
+  "target_resumen": {
+    "media_log": 6.501914148414578,
+    "sd_log": 0.6842751614720113,
+    "min_log": 3.5233314851568234,
+    "max_log": 9.282354724535587
+  }
+}

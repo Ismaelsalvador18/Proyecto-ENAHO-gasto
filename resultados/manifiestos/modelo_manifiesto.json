@@ -1,0 +1,70 @@
+{
+  "proyecto": "Gasto de los hogares ENAHO 2023",
+  "fuente": "INEI, ENAHO 2023 (módulos 01, 02, 05 y 34)",
+  "unidad": "hogar",
+  "target": "log(GASHOG2D / 12 / MIEPERHO)",
+  "semilla": 42,
+  "split": {
+    "fuente": "ENAHO 2023, INEI. Módulos 01, 02, 05 y 34 (sumaria 12g).",
+    "unidad": "hogar",
+    "target": "log(GASHOG2D / 12 / MIEPERHO)",
+    "semilla": 42,
+    "fraccion_prueba": 0.3,
+    "filas": 33886,
+    "hogares_por_split": {
+      "desarrollo": 23715,
+      "prueba": 5091,
+      "validacion": 5080
+    },
+    "conglomerados_por_split": {
+      "desarrollo": 3751,
+      "validacion": 804,
+      "prueba": 804
+    },
+    "target_resumen": {
+      "media_log": 6.501914148414578,
+      "sd_log": 0.6842751614720113,
+      "min_log": 3.5233314851568234,
+      "max_log": 9.282354724535587
+    }
+  },
+  "modelo_ganador": "SVMR",
+  "mejores_parametros": {
+    "modelo__C": 0.5,
+    "modelo__epsilon": 0.2,
+    "modelo__gamma": "scale"
+  },
+  "metricas_validacion": {
+    "rmse_cv": 0.33891036837650845,
+    "mse": 0.11139752696261362,
+    "rmse": 0.33376268060197145,
+    "mae": 0.2566254742176218,
+    "r2": 0.7681986880725657
+  },
+  "metricas_prueba": {
+    "mse": 0.10830429976337118,
+    "rmse": 0.3290961861878244,
+    "mae": 0.25249863394412086,
+    "r2": 0.7645142893215707
+  },
+  "metricas_prueba_ponderadas": {
+    "rmse": 0.3357811669465596,
+    "mae": 0.2569979147480169,
+    "r2": 0.746728329696047
+  },
+  "mae_soles": 203.18037421989683,
+  "rmse_soles": 336.2614390837581,
+  "error_relativo_mediano_pct": 19.40853111010565,
+  "vectores_soporte": 14636,
+  "tiempo_ajuste_final_s": 29.520849466323853,
+  "tiempo_prediccion_final_s": 7.012076139450073,
+  "n_predictores": 43,
+  "hash_base": "590979d0e947a0685d0ad891a3581b6e348e5fb1aa26810c9739ed7917e9c28b",
+  "versiones": {
+    "python": "3.14.4",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.9.1",
+    "plataforma": "Linux-7.0.0-44-generic-x86_64-desconocido-with-glibc2.43"
+  }
+}

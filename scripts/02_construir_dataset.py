@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Construye la base de hogares de ENAHO 2023 para el modelo de gasto.
+
+Entradas (data/raw):
+  - 906-Modulo34/Sumaria-2023-12g.csv  (base sumaria, un registro por hogar)
+  - 906-Modulo01/Enaho01-2023-100.csv  (vivienda y hogar)
+  - 906-Modulo02/Enaho01-2023-200.csv  (miembros del hogar)
+  - 906-Modulo05/Enaho01a-2023-500.csv (empleo e ingresos, personas de 14+)
+
+Salida:
+  - data/processed/enaho_2023_hogares.csv   (dataset limpio)
+  - documentacion/diccionario_variables.csv          (documentación)
+  - resultados/manifiestos/split_manifest.json
+
+La unidad de análisis es el hogar. El target es el logaritmo del gasto total
+mensual per cápita: log(GASHOG2D / 12 / MIEPERHO).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+
+RAIZ = Path(__file__).resolve().parents[1]
+RAW = RAIZ / "data" / "raw"
+PROC = RAIZ / "data" / "processed"
+DOCUMENTACION = RAIZ / "documentacion"
+MANIFIESTOS = RAIZ / "resultados" / "manifiestos"
+for carpeta in (PROC, DOCUMENTACION, MANIFIESTOS):
+    carpeta.mkdir(parents=True, exist_ok=True)
+
+SEMILLA = 42
+FRACCION_PRUEBA = 0.30  # 15 % validación + 15 % prueba
+
+ENTRADAS = [
+    RAW / "906-Modulo34" / "Sumaria-2023-12g.csv",
+    RAW / "906-Modulo01" / "Enaho01-2023-100.csv",
+    RAW / "906-Modulo02" / "Enaho01-2023-200.csv",
+    RAW / "906-Modulo05" / "Enaho01a-2023-500.csv",
+]
+
+faltantes = [str(ruta) for ruta in ENTRADAS if not ruta.exists()]
+if faltantes:
+    raise SystemExit(
+        "Faltan archivos de entrada:\n  "
+        + "\n  ".join(faltantes)
+        + "\nEjecuta primero: python scripts/01_descargar_enaho.py"
+    )
+
+# ---------------------------------------------------------------------------
+# Utilidades
+# ---------------------------------------------------------------------------
+def leer_csv(ruta: Path, **kwargs) -> pd.DataFrame:
+    return pd.read_csv(ruta, encoding="latin-1", low_memory=False, **kwargs)
+
+
+def normalizar_clave(df: pd.DataFrame) -> pd.DataFrame:
+    """Crea una clave de hogar estable a partir de conglome-vivienda-hogar."""
+    for col, ancho in [("CONGLOME", 6), ("VIVIENDA", 3), ("HOGAR", 2)]:
+        df[col] = df[col].astype("string").str.strip().str.zfill(ancho)
+    df["clave_hogar"] = (
+        df["CONGLOME"] + "-" + df["VIVIENDA"] + "-" + df["HOGAR"]
+    )
+    return df
+
+
+def a_numerico(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    for col in columnas:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    return df
+
+
+# ---------------------------------------------------------------------------
+# 1. Base sumaria: target y variables de diseño
+# ---------------------------------------------------------------------------
+sumaria = leer_csv(
+    RAW / "906-Modulo34" / "Sumaria-2023-12g.csv",
+    sep=";",
+    decimal=",",
+    dtype={"CONGLOME": "string", "VIVIENDA": "string", "HOGAR": "string", "UBIGEO": "string"},
+    usecols=[
+        "AÑO", "MES", "CONGLOME", "VIVIENDA", "HOGAR", "UBIGEO", "DOMINIO",
+        "ESTRATO", "MIEPERHO", "TOTMIEHO", "PERCEPHO", "INGHOG2D", "GASHOG2D",
+        "GASHOG1D", "FACTOR07",
+    ],
+)
+sumaria = normalizar_clave(sumaria)
+sumaria = a_numerico(
+    sumaria,
+    ["MES", "DOMINIO", "ESTRATO", "MIEPERHO", "TOTMIEHO", "PERCEPHO",
+     "INGHOG2D", "GASHOG2D", "GASHOG1D", "FACTOR07"],
+)
+sumaria["UBIGEO"] = sumaria["UBIGEO"].astype("string").str.strip().str.zfill(6)
+
+# ---------------------------------------------------------------------------
+# 2. Módulo 1: vivienda y servicios
+# ---------------------------------------------------------------------------
+cols_m1 = [
+    "CONGLOME", "VIVIENDA", "HOGAR", "P101", "P102", "P103", "P103A",
+    "P104", "P104A", "P105A", "P110", "P111A", "P112A", "P113A",
+    "P1141", "P1142", "P1143", "P1144",
+    "NBI1", "NBI2", "NBI3", "NBI4", "NBI5",
+]
+m1 = leer_csv(RAW / "906-Modulo01" / "Enaho01-2023-100.csv", usecols=cols_m1)
+m1 = normalizar_clave(m1)
+m1 = a_numerico(m1, cols_m1[3:])
+m1 = m1.drop_duplicates("clave_hogar").drop(columns=["CONGLOME", "VIVIENDA", "HOGAR"])
+
+# ---------------------------------------------------------------------------
+# 3. Módulo 2: composición y jefatura del hogar
+# ---------------------------------------------------------------------------
+cols_m2 = [
+    "CONGLOME", "VIVIENDA", "HOGAR", "CODPERSO",
+    "P203", "P204", "P207", "P208A", "P209",
+]
+m2 = leer_csv(RAW / "906-Modulo02" / "Enaho01-2023-200.csv", usecols=cols_m2)
+m2 = normalizar_clave(m2)
+m2 = a_numerico(m2, ["P203", "P204", "P207", "P208A", "P209"])
+
+# Solo miembros del hogar (P204 == 1). Así se reproduce MIEPERHO.
+miembros = m2[m2["P204"] == 1].copy()
+miembros["es_menor_15"] = (miembros["P208A"] < 15).astype(int)
+miembros["es_adulto_65"] = (miembros["P208A"] >= 65).astype(int)
+miembros["es_15_64"] = ((miembros["P208A"] >= 15) & (miembros["P208A"] < 65)).astype(int)
+miembros["es_mujer"] = (miembros["P207"] == 2).astype(int)
+miembros["es_jefe"] = (miembros["P203"] == 1).astype(int)
+
+composicion = miembros.groupby("clave_hogar").agg(
+    n_menores_15=("es_menor_15", "sum"),
+    n_adultos_65=("es_adulto_65", "sum"),
+    n_15_64=("es_15_64", "sum"),
+    n_mujeres=("es_mujer", "sum"),
+    edad_promedio=("P208A", "mean"),
+    n_miembros_calc=("P203", "size"),
+)
+
+jefes = miembros[miembros["es_jefe"] == 1].copy()
+jefes = jefes.rename(columns={"P208A": "jefe_edad", "P207": "jefe_sexo", "P209": "jefe_estado_civil"})
+jefes["jefe_mujer"] = (jefes["jefe_sexo"] == 2).astype(int)
+jefes["jefe_casado"] = jefes["jefe_estado_civil"].isin([1, 2]).astype(int)
+jefes = jefes[["clave_hogar", "jefe_edad", "jefe_mujer", "jefe_casado"]]
+
+# ---------------------------------------------------------------------------
+# 4. Módulo 5: educación y empleo (personas de 14 años a más)
+# ---------------------------------------------------------------------------
+cols_m5 = [
+    "CONGLOME", "VIVIENDA", "HOGAR", "CODPERSO",
+    "P203", "P301A", "OCU500",
+]
+m5 = leer_csv(RAW / "906-Modulo05" / "Enaho01a-2023-500.csv", usecols=cols_m5)
+m5 = normalizar_clave(m5)
+m5 = a_numerico(m5, ["P203", "P301A", "OCU500"])
+
+ANIOS_EDUCACION = {
+    1: 0, 2: 0, 3: 3, 4: 6, 5: 9, 6: 11,
+    7: 12, 8: 14, 9: 13, 10: 16, 11: 18, 12: 6,
+}
+m5["educ_anios"] = m5["P301A"].map(ANIOS_EDUCACION)
+m5["ocupado"] = (m5["OCU500"] == 1).astype(int)
+
+empleo = m5.groupby("clave_hogar").agg(
+    n_ocupados=("ocupado", "sum"),
+    share_educ_secundaria=("P301A", lambda s: (s >= 6).mean()),
+    share_educ_superior=("P301A", lambda s: (s >= 7).mean()),
+    educ_promedio_anios=("educ_anios", "mean"),
+)
+
+jefe_m5 = m5[m5["P203"] == 1].copy()
+jefe_m5 = jefe_m5.rename(columns={"P301A": "jefe_nivel_educativo", "OCU500": "jefe_pea"})
+jefe_m5["jefe_educ_anios"] = jefe_m5["jefe_nivel_educativo"].map(ANIOS_EDUCACION)
+jefe_m5["jefe_ocupado"] = (jefe_m5["jefe_pea"] == 1).astype(int)
+jefe_m5 = jefe_m5[["clave_hogar", "jefe_nivel_educativo", "jefe_educ_anios", "jefe_ocupado"]]
+
+# ---------------------------------------------------------------------------
+# 5. Unión y variables derivadas
+# ---------------------------------------------------------------------------
+datos = (
+    sumaria
+    .merge(m1, on="clave_hogar", how="left", validate="one_to_one")
+    .merge(composicion, on="clave_hogar", how="left", validate="one_to_one")
+    .merge(jefes, on="clave_hogar", how="left", validate="one_to_one")
+    .merge(empleo, on="clave_hogar", how="left", validate="one_to_one")
+    .merge(jefe_m5, on="clave_hogar", how="left", validate="one_to_one")
+)
+
+datos = datos.rename(columns={
+    "MIEPERHO": "miembros",
+    "TOTMIEHO": "personas_hogar",
+    "PERCEPHO": "perceptores",
+    "INGHOG2D": "ingreso_anual_hogar",
+    "GASHOG2D": "gasto_anual_hogar",
+    "GASHOG1D": "gasto_monetario_anual",
+    "FACTOR07": "factor_expansion",
+    "DOMINIO": "dominio_codigo",
+    "ESTRATO": "estrato",
+    "MES": "mes",
+})
+
+# Target y variables económicas
+datos["gasto_pc_mes"] = datos["gasto_anual_hogar"] / 12 / datos["miembros"]
+datos["log_gasto_pc"] = np.log(datos["gasto_pc_mes"])
+datos["ingreso_pc_mes"] = datos["ingreso_anual_hogar"] / 12 / datos["miembros"]
+datos["log_ingreso_pc"] = np.log(datos["ingreso_pc_mes"].clip(lower=1))
+
+# Composición
+datos["ratio_perceptores"] = datos["perceptores"] / datos["miembros"]
+datos["dependencia"] = (
+    (datos["n_menores_15"] + datos["n_adultos_65"]) / datos["n_15_64"].replace(0, np.nan)
+)
+datos["tasa_ocupacion"] = datos["n_ocupados"] / datos["n_15_64"].replace(0, np.nan)
+
+# Vivienda
+datos["hacinamiento"] = datos["miembros"] / datos["P104A"].clip(lower=1)
+datos["nbi_total"] = datos[["NBI1", "NBI2", "NBI3", "NBI4", "NBI5"]].sum(axis=1)
+
+# ---------------------------------------------------------------------------
+# 6. Etiquetas legibles
+# ---------------------------------------------------------------------------
+DEPARTAMENTOS = {
+    "01": "Amazonas", "02": "Áncash", "03": "Apurímac", "04": "Arequipa",
+    "05": "Ayacucho", "06": "Cajamarca", "07": "Callao", "08": "Cusco",
+    "09": "Huancavelica", "10": "Huánuco", "11": "Ica", "12": "Junín",
+    "13": "La Libertad", "14": "Lambayeque", "15": "Lima", "16": "Loreto",
+    "17": "Madre de Dios", "18": "Moquegua", "19": "Pasco", "20": "Piura",
+    "21": "Puno", "22": "San Martín", "23": "Tacna", "24": "Tumbes",
+    "25": "Ucayali",
+}
+DOMINIOS = {
+    1: "Costa Norte", 2: "Costa Centro", 3: "Costa Sur",
+    4: "Sierra Norte", 5: "Sierra Centro", 6: "Sierra Sur",
+    7: "Selva", 8: "Lima Metropolitana",
+}
+VIVIENDA = {
+    1: "Casa independiente", 2: "Departamento en edificio", 3: "Vivienda en quinta",
+    4: "Casa de vecindad", 5: "Choza o cabaña", 6: "Vivienda improvisada",
+    7: "Local no destinado a vivienda", 8: "Otro",
+}
+PAREDES = {
+    1: "Ladrillo o bloque", 2: "Piedra o sillar", 3: "Adobe", 4: "Tapia",
+    5: "Quincha", 6: "Piedra con barro", 7: "Madera", 8: "Triplay/calamina/estera",
+    9: "Otro",
+}
+PISOS = {
+    1: "Parquet o madera", 2: "Láminas asfálticas/vinílicas", 3: "Losetas/terrazos",
+    4: "Madera", 5: "Cemento", 6: "Tierra", 7: "Otro",
+}
+TECHOS = {
+    1: "Concreto armado", 2: "Madera", 3: "Tejas", 4: "Calamina/fibra de cemento",
+    5: "Caña o estera", 6: "Triplay/estera/carrizo", 7: "Paja/hojas de palmera", 8: "Otro",
+}
+TENENCIA = {
+    1: "Alquilada", 2: "Propia pagada", 3: "Propia por invasión",
+    4: "Propia a plazos", 5: "Cedida por trabajo", 6: "Cedida por otro hogar", 7: "Otra",
+}
+AGUA = {
+    1: "Red pública dentro", 2: "Red pública fuera", 3: "Pilón público",
+    4: "Camión cisterna", 5: "Pozo", 6: "Manantial", 7: "Otra",
+    8: "Río/acequia/lago",
+}
+SANITARIO = {
+    1: "Red pública dentro", 2: "Red pública fuera", 3: "Letrina con tratamiento",
+    4: "Pozo séptico", 5: "Pozo ciego/negro", 6: "Río/acequia", 7: "Otra",
+    9: "Campo abierto",
+}
+ELECTRICIDAD = {1: "Medidor exclusivo", 2: "Medidor colectivo", 3: "Otro"}
+COMBUSTIBLE = {
+    1: "Electricidad", 2: "Gas GLP", 3: "Gas natural", 5: "Carbón",
+    6: "Leña", 7: "Otro", 8: "No cocinan", 9: "Missing",
+}
+
+datos["departamento"] = datos["UBIGEO"].str[:2].map(DEPARTAMENTOS)
+datos["dominio"] = datos["dominio_codigo"].map(DOMINIOS)
+datos["tipo_vivienda"] = datos["P101"].map(VIVIENDA)
+datos["material_paredes"] = datos["P102"].map(PAREDES)
+datos["material_pisos"] = datos["P103"].map(PISOS)
+datos["material_techo"] = datos["P103A"].map(TECHOS)
+datos["tenencia"] = datos["P105A"].map(TENENCIA)
+datos["fuente_agua"] = datos["P110"].map(AGUA)
+datos["servicio_higienico"] = datos["P111A"].map(SANITARIO)
+datos["servicio_electrico"] = datos["P112A"].map(ELECTRICIDAD)
+datos["combustible"] = datos["P113A"].map(COMBUSTIBLE)
+
+datos = datos.rename(columns={
+    "P104": "habitaciones",
+    "P104A": "dormitorios",
+    "P1141": "tiene_telefono_fijo",
+    "P1142": "tiene_celular",
+    "P1143": "tiene_tv_cable",
+    "P1144": "tiene_internet",
+})
+
+# ---------------------------------------------------------------------------
+# 7. Separación por conglomerado (evita fuga entre hogares vecinos)
+# ---------------------------------------------------------------------------
+conglomerados = (
+    datos.groupby("CONGLOME", as_index=False)["dominio"]
+    .agg(lambda s: s.mode().iloc[0])
+    .rename(columns={"CONGLOME": "conglome", "dominio": "dominio_predominante"})
+)
+desarrollo_cg, resto_cg = train_test_split(
+    conglomerados,
+    test_size=FRACCION_PRUEBA,
+    stratify=conglomerados["dominio_predominante"],
+    random_state=SEMILLA,
+)
+validacion_cg, prueba_cg = train_test_split(
+    resto_cg,
+    test_size=0.5,
+    stratify=resto_cg["dominio_predominante"],
+    random_state=SEMILLA,
+)
+
+mapa_split = {}
+for nombre, bloque in [
+    ("desarrollo", desarrollo_cg),
+    ("validacion", validacion_cg),
+    ("prueba", prueba_cg),
+]:
+    mapa_split.update({cg: nombre for cg in bloque["conglome"]})
+
+datos["split"] = datos["CONGLOME"].map(mapa_split)
+assert datos["split"].notna().all(), "Hay conglomerados sin asignación de split."
+
+# ---------------------------------------------------------------------------
+# 8. Guardar
+# ---------------------------------------------------------------------------
+columnas_salida = [
+    "clave_hogar", "CONGLOME", "VIVIENDA", "HOGAR", "UBIGEO", "departamento",
+    "dominio", "estrato", "mes", "split", "factor_expansion",
+    "miembros", "personas_hogar", "perceptores", "ratio_perceptores",
+    "n_menores_15", "n_adultos_65", "n_15_64", "n_mujeres", "edad_promedio",
+    "dependencia", "jefe_edad", "jefe_mujer", "jefe_casado",
+    "jefe_nivel_educativo", "jefe_educ_anios", "jefe_ocupado",
+    "n_ocupados", "tasa_ocupacion", "share_educ_secundaria",
+    "share_educ_superior", "educ_promedio_anios",
+    "habitaciones", "dormitorios", "hacinamiento",
+    "tipo_vivienda", "material_paredes", "material_pisos", "material_techo",
+    "tenencia", "fuente_agua", "servicio_higienico", "servicio_electrico",
+    "combustible", "tiene_telefono_fijo", "tiene_celular", "tiene_tv_cable",
+    "tiene_internet", "nbi_total",
+    "ingreso_anual_hogar", "ingreso_pc_mes", "log_ingreso_pc",
+    "gasto_anual_hogar", "gasto_pc_mes", "log_gasto_pc",
+]
+datos[columnas_salida].to_csv(PROC / "enaho_2023_hogares.csv", index=False, encoding="utf-8")
+
+# Diccionario de variables construidas
+diccionario = pd.DataFrame([
+    ("clave_hogar", "Identificador del hogar: conglomerado-vivienda-hogar"),
+    ("split", "Partición fija por conglomerado: desarrollo, validacion o prueba"),
+    ("factor_expansion", "Factor de expansión anual de ENAHO (FACTOR07)"),
+    ("miembros", "Número de miembros del hogar (MIEPERHO)"),
+    ("perceptores", "Número de perceptores de ingresos del hogar (PERCEPHO)"),
+    ("log_gasto_pc", "Target: logaritmo del gasto total mensual per cápita (S/ de 2023)"),
+    ("gasto_pc_mes", "Gasto total mensual per cápita en soles (GASHOG2D/12/MIEPERHO)"),
+    ("log_ingreso_pc", "Logaritmo del ingreso neto mensual per cápita (INGHOG2D/12/MIEPERHO)"),
+    ("dependencia", "(menores de 15 + adultos de 65+) / personas de 15 a 64"),
+    ("tasa_ocupacion", "Ocupados (OCU500=1) / personas de 15 a 64"),
+    ("jefe_educ_anios", "Años de educación del jefe, construidos desde el nivel educativo (P301A)"),
+    ("hacinamiento", "Miembros del hogar / dormitorios (mínimo un dormitorio)"),
+    ("nbi_total", "Suma de las cinco necesidades básicas insatisfechas (0 a 5)"),
+], columns=["variable", "descripcion"])
+diccionario.to_csv(DOCUMENTACION / "diccionario_variables.csv", index=False, encoding="utf-8")
+
+manifiesto = {
+    "fuente": "ENAHO 2023, INEI. Módulos 01, 02, 05 y 34 (sumaria 12g).",
+    "unidad": "hogar",
+    "target": "log(GASHOG2D / 12 / MIEPERHO)",
+    "semilla": SEMILLA,
+    "fraccion_prueba": FRACCION_PRUEBA,
+    "filas": int(len(datos)),
+    "hogares_por_split": datos["split"].value_counts().to_dict(),
+    "conglomerados_por_split": {
+        nombre: int(len(bloque))
+        for nombre, bloque in [
+            ("desarrollo", desarrollo_cg),
+            ("validacion", validacion_cg),
+            ("prueba", prueba_cg),
+        ]
+    },
+    "target_resumen": {
+        "media_log": float(datos["log_gasto_pc"].mean()),
+        "sd_log": float(datos["log_gasto_pc"].std()),
+        "min_log": float(datos["log_gasto_pc"].min()),
+        "max_log": float(datos["log_gasto_pc"].max()),
+    },
+}
+(MANIFIESTOS / "split_manifest.json").write_text(
+    json.dumps(manifiesto, ensure_ascii=False, indent=2), encoding="utf-8"
+)
+
+print(f"Filas: {len(datos):,}")
+print(datos["split"].value_counts().to_string())
+print(f"Target: media={datos['log_gasto_pc'].mean():.4f}, sd={datos['log_gasto_pc'].std():.4f}")
+print(f"Guardado en {PROC / 'enaho_2023_hogares.csv'}")

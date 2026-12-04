@@ -1,0 +1,3 @@
+modelo,mse_log,rmse_log,mae_log,r2_log,mae_soles,rmse_soles,error_relativo_mediano_%,rmse_log_ponderado,mae_log_ponderado,r2_log_ponderado
+SVMR,0.1083,0.3291,0.2525,0.7645,203.1804,336.2614,19.4085,0.3358,0.257,0.7467
+Línea base (mediana),0.4602,0.6784,0.5388,-0.0007,430.8148,710.4232,43.4196,0.6702,0.529,-0.009

@@ -1,0 +1,20 @@
+# Datos crudos: se regeneran con scripts/01_descargar_enaho.py
+data/raw/
+
+# Entornos y cachés
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Salidas temporales
+*.log
+*.tmp
+
+# Documentos locales: no versionados
+docs/
