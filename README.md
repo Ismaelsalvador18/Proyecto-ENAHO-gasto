@@ -261,8 +261,8 @@ proyecto-enaho-gasto/
 │   └── limpieza_datos.md        # auditoría de filas, faltantes, outliers y split
 ├── notebooks/
 │   ├── 01_desarrollo.ipynb      # notebook ejecutado (único versionado)
-│   └── figuras/                 # figuras del análisis
-│       └── archivo/             # diagnóstico de profundidad del MLP
+│   └── figuras/                 # figuras principales del análisis
+│       └── archivo/             # figuras complementarias y diagnóstico
 ├── scripts/
 │   ├── 01_descargar_enaho.py    # descarga y descomprime los módulos
 │   ├── 02_construir_dataset.py  # construye la base, el diccionario y el split
@@ -274,35 +274,43 @@ proyecto-enaho-gasto/
 
 ## Figuras del análisis
 
-Todas están en `notebooks/figuras/`:
+### Principales
+
+Están en `notebooks/figuras/`:
 
 | Archivo | Contenido |
 |---|---|
 | `distribucion_gasto.png` | Gasto en soles y logaritmo |
 | `atipicos_gasto.png` | Boxplots de atípicos en soles y log |
 | `correlaciones.png` | Matriz de correlación |
-| `ingreso_vs_gasto.png` | Relación ingreso-gasto en log |
 | `gasto_por_dominio.png` | Gasto mediano por dominio |
-| `tuning_knn.png` | RMSE vs número de vecinos |
 | `tuning_arbol.png` | Heatmap profundidad × hojas y brecha train-CV |
 | `tuning_mlp.png` | Heatmap arquitectura × regularización |
-| `tuning_svr.png` | Heatmap C × epsilon |
 | `comparacion_modelos.png` | Barras de RMSE y R² con error bars |
-| `ranking_pliegues.png` | Estabilidad nivel 1: puesto por pliegue |
 | `comparacion_predicciones.png` | Predicciones out-of-fold de los cinco modelos |
-| `ecdf_errores.png` | ECDF del error absoluto |
-| `real_vs_predicho_prueba.png` | Los cinco modelos sobre 60 hogares de prueba |
+| `cv_vs_prueba.png` | RMSE y R² en CV vs prueba |
 | `residuos_prueba.png` | Residuos, dispersión y QQ-plot |
 | `calibracion_deciles.png` | Calibración por deciles |
-| `error_por_dominio.png` | RMSE por dominio |
-| `cv_vs_prueba.png` | RMSE y R² en CV vs prueba |
 | `importancia_variables.png` | Importancia por permutación |
 | `escalamiento.png` | Tiempo de ajuste vs tamaño de muestra |
-| `archivo/prueba_capas_mlp.png` | Diagnóstico de 1 a 4 capas ocultas del MLP (solo CV) |
 
-En `figuras/archivo/` queda el diagnóstico de profundidad del MLP. Las versiones
-anteriores del trabajo se eliminaron para no mezclar resultados viejos con los
-actuales.
+### Complementarias
+
+Están en `notebooks/figuras/archivo/` y se conservan para trazabilidad:
+
+| Archivo | Contenido |
+|---|---|
+| `prueba_capas_mlp.png` | Diagnóstico de 1 a 4 capas ocultas del MLP |
+| `ingreso_vs_gasto.png` | Relación ingreso-gasto en log |
+| `tuning_knn.png` | RMSE vs número de vecinos |
+| `tuning_svr.png` | Heatmap C × epsilon |
+| `ranking_pliegues.png` | Estabilidad nivel 1: puesto por pliegue |
+| `real_vs_predicho_prueba.png` | Los cinco modelos sobre 60 hogares de prueba |
+| `ecdf_errores.png` | ECDF del error absoluto |
+| `error_por_dominio.png` | RMSE por dominio |
+
+Las versiones anteriores del trabajo se eliminaron para no mezclar resultados
+viejos con los actuales.
 
 ## Reproducción
 

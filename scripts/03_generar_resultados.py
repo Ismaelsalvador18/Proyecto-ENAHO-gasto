@@ -5,7 +5,7 @@ No reentrena modelos: lee las predicciones y métricas que deja
 `notebooks/01_desarrollo.ipynb` y construye los archivos de análisis que se
 usan después:
 
-- notebooks/figuras/real_vs_predicho_prueba.png
+- notebooks/figuras/archivo/real_vs_predicho_prueba.png
 - resultados/predicciones/casos_prueba.csv
 
 Entradas:
@@ -26,6 +26,8 @@ RESULTADOS = RAIZ / "resultados"
 PREDICCIONES = RESULTADOS / "predicciones"
 METRICAS = RESULTADOS / "metricas"
 FIGURAS = RAIZ / "notebooks" / "figuras"
+ARCHIVO = FIGURAS / "archivo"
+ARCHIVO.mkdir(parents=True, exist_ok=True)
 
 COLORES = {
     "Regresión Lineal": "#2563eb",
@@ -114,7 +116,7 @@ def main() -> None:
     ax.grid(axis="x", alpha=0.3)
 
     fig.suptitle("Los cinco modelos sobre los mismos 60 hogares de prueba", y=1.01)
-    fig.savefig(FIGURAS / "real_vs_predicho_prueba.png", bbox_inches="tight")
+    fig.savefig(ARCHIVO / "real_vs_predicho_prueba.png", bbox_inches="tight")
     plt.close(fig)
 
     # Casos individuales: 8 hogares al azar, con el error de cada modelo
@@ -140,7 +142,7 @@ def main() -> None:
 
     print(f"Modelos: {', '.join(modelos)}")
     print(f"Hogares de prueba: {len(predicciones):,}")
-    print(f"Figura: {FIGURAS / 'real_vs_predicho_prueba.png'}")
+    print(f"Figura: {ARCHIVO / 'real_vs_predicho_prueba.png'}")
     print(f"Casos:  {PREDICCIONES / 'casos_prueba.csv'}")
     print(casos.round(2).to_string(index=False))
 
