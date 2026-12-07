@@ -46,6 +46,8 @@ data/
 
 - 33 886 hogares de entrada → 33 886 de salida. **No se eliminaron hogares.**
 - 0 claves duplicadas, 0 target inválido, 0 gasto ≤ 0, 0 hogares sin miembros.
-- 264 outliers del target retenidos (0,78 %), no recortados.
+- 264 outliers del log del target retenidos (0,78 %); 1 927 por la regla IQR en
+  soles (5,7 %). No se recorta el target.
 - Faltantes estructurales imputados dentro del `Pipeline`, no en el CSV.
-- Partición 70/15/15 por conglomerado, con 0 intersecciones.
+- Partición **80/20** por conglomerado (27 120 entrenamiento / 6 766 prueba),
+  con 0 intersecciones.

@@ -1,0 +1,22 @@
+control,valor,detalle
+Hogares en la sumaria,33886.0,Registros de la base sumaria del módulo 34
+Hogares en la base final,33886.0,No se descartaron filas
+Conglomerados,5359.0,Grupos usados en la partición
+Departamentos,25.0,Cobertura geográfica
+Duplicados de clave_hogar,0.0,Llave CONGLOME-VIVIENDA-HOGAR
+Duplicados de fila completa,0.0,Filas idénticas
+Target no positivo,0.0,gasto_pc_mes <= 0
+Hogares sin miembros,0.0,miembros <= 0
+Ingreso no positivo,0.0,ingreso_pc_mes <= 0
+Filas con algún faltante (%),20.03,Antes de imputar dentro del pipeline
+Faltante estructural dependencia (%),12.5,Hogares sin personas de 15 a 64
+Faltante estructural tasa_ocupacion (%),12.5,Hogares sin personas de 15 a 64
+Outliers IQR en gasto_pc_mes (n),1927.0,"Regla 1,5 IQR en soles; se conservan"
+Outliers IQR en log_gasto_pc (n),264.0,"Regla 1,5 IQR en log; se conservan"
+Hogares que gastan más que su ingreso (%),36.3,"Desahorro, transferencias o error de medición"
+Target mínimo (S/),33.9,Gasto mensual per cápita
+Target máximo (S/),10746.71,Gasto mensual per cápita
+Target media (S/),847.17,Gasto mensual per cápita
+Target mediana (S/),660.56,Gasto mensual per cápita
+Columnas finales,55.0,Base de modelado
+Filas descartadas,0.0,La limpieza valida; no elimina hogares

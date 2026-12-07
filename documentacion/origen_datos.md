@@ -208,50 +208,56 @@ partición, dentro de un `Pipeline` de scikit-learn.
 ## Separación de datos
 
 La partición se hace por **conglomerado**, no por hogar, para evitar que hogares
-vecinos queden en desarrollo y prueba a la vez. Se estratifica por dominio
+vecinos queden en entrenamiento y prueba a la vez. Se estratifica por dominio
 geográfico y se usa semilla 42.
 
 | Partición | Hogares | Conglomerados |
 |---|---:|---:|
-| Desarrollo | 23 715 | 3 751 |
-| Validación | 5 080 | 804 |
-| Prueba | 5 091 | 804 |
+| Entrenamiento | 27 120 | 4 287 |
+| Prueba | 6 766 | 1 072 |
 
 Las intersecciones de conglomerados entre particiones son cero. La partición
 queda guardada en la columna `split` de la base y en
 `resultados/manifiestos/split_manifest.json`.
 
-**¿Por qué tres grupos y no dos?** Porque separan tres decisiones distintas:
+**¿Por qué dos grupos y no tres?** La validación de un tercer grupo repetía la
+comparación de la validación cruzada y no tomaba decisiones adicionales. Con dos
+grupos:
 
 | Grupo | Decisión | Qué se hace |
 |---|---|---|
-| Desarrollo | Ajuste | Se buscan hiperparámetros con `GroupKFold(3)`; validación y prueba no participan. |
-| Validación | Selección | Se comparan los cinco modelos ya ajustados y se elige el ganador. |
+| Entrenamiento | Ajuste y comparación | Se buscan hiperparámetros con `GroupKFold(5)` y se compara con predicciones out-of-fold. |
 | Prueba | Medición | Se evalúa una sola vez, al final; no se usa para elegir. |
 
-Con dos grupos, el conjunto de prueba se usaría para elegir el modelo y la
-métrica final dejaría de ser una evaluación ciega. El tercer grupo evita ese
-sesgo de selección.
+La comparación out-of-fold usa todos los hogares de entrenamiento y es más
+estable que un único 15 % de validación. La prueba sigue siendo ciega.
 
 ## Archivos generados
 
 | Archivo | Contenido |
 |---|---|
 | `data/processed/enaho_2023_hogares.csv` | Base de modelado limpia (33 886 × 55) |
-| `documentacion/diccionario_variables.csv` | Diccionario de variables construidas |
-| `resultados/manifiestos/split_manifest.json` | Semilla, tamaños y resumen del target |
-| `resultados/metricas/comparacion_modelos.csv` | Métricas de los cinco modelos en validación |
-| `resultados/metricas/evaluacion_prueba.csv` | Métricas finales en prueba |
-| `resultados/predicciones/predicciones_prueba.csv` | Predicciones de los cinco modelos en los 5 091 hogares de prueba |
-| `resultados/predicciones/casos_prueba.csv` | Ocho casos individuales con error de cada modelo |
-| `resultados/metricas/sensibilidad_sin_ingreso.csv` | Comparación con y sin ingreso |
+| `documentacion/diccionario_variables.csv` | Diccionario de las 55 variables |
+| `resultados/manifiestos/split_manifest.json` | Semilla, tamaños, auditoría y hash |
+| `resultados/metricas/auditoria_limpieza.csv` | Controles de filas, target y outliers |
+| `resultados/metricas/faltantes_por_columna.csv` | Porcentaje de faltantes por variable |
+| `resultados/metricas/ajuste_hiperparametros.csv` | Configuraciones evaluadas y RMSE CV/train |
+| `resultados/metricas/comparacion_modelos.csv` | Métricas de los cinco modelos en CV out-of-fold |
+| `resultados/metricas/evaluacion_prueba.csv` | Métricas finales de los cinco modelos y línea base |
+| `resultados/metricas/sensibilidad.csv` | Sin ingreso, sin outliers, ponderado y smearing |
 | `resultados/metricas/importancia_variables.csv` | Importancia por permutación |
+| `resultados/metricas/errores_dominio.csv` | RMSE/R² por dominio |
+| `resultados/metricas/errores_quintil.csv` | RMSE/R² por quintil de ingreso |
+| `resultados/metricas/calibracion_deciles.csv` | Promedio real vs predicho por decil |
+| `resultados/metricas/escalamiento.csv` | Tiempo de ajuste vs tamaño de muestra |
+| `resultados/predicciones/predicciones_prueba.csv` | Predicciones de los cinco modelos en los 6 766 hogares de prueba |
+| `resultados/predicciones/casos_prueba.csv` | Ocho casos individuales con error de cada modelo |
 | `resultados/manifiestos/modelo_manifiesto.json` | Versiones, hash, parámetros y métricas |
 
 Hash SHA-256 de la base final:
 
 ```text
-590979d0e947a0685d0ad891a3581b6e348e5fb1aa26810c9739ed7917e9c28b
+29fe95dfcec1a500456c183cc2a639cc991ece9c6469b161ee931f2d1bb61168
 ```
 
 ## Reproducción

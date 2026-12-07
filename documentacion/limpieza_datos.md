@@ -56,8 +56,9 @@ módulos.
    hacinamiento y NBI se construyeron con fórmulas documentadas.
 7. **Exclusión de fuga.** No se usan `GASHOG2D`, `GASHOG1D`, componentes del
    gasto, `POBREZA` ni `ESTRSOCIAL` como predictores.
-8. **Partición fija.** 70 % desarrollo, 15 % validación, 15 % prueba, por
-   conglomerado y estratificada por dominio, semilla 42.
+8. **Partición fija.** 80 % entrenamiento y 20 % prueba, por conglomerado y
+   estratificada por dominio, semilla 42. La comparación y el ajuste de
+   hiperparámetros usan `GroupKFold(5)` dentro del entrenamiento.
 
 ## 4. Faltantes: no se imputan en el CSV
 
@@ -86,33 +87,35 @@ de 15 a 64, que son justamente un grupo de interés.
 | Gasto per cápita mediano | S/ 660,56 |
 | Gasto per cápita máximo | S/ 10 746,71 |
 | Outliers del log target (regla 1,5 × IQR) | 264 (0,78 %) |
+| Outliers en soles (regla 1,5 × IQR) | 1 927 (5,7 %) |
 | Outliers eliminados | **0** |
 
 No se recorta el target: los gastos altos son plausibles y el logaritmo reduce su
 influencia. El efecto de la cola alta se reporta con el MAE en soles y con el
 análisis de casos individuales.
 
-## 6. Partición: por qué tres grupos
+## 6. Partición: por qué dos grupos
 
 | Grupo | Hogares | Conglomerados | Uso |
 |---|---:|---:|---|
-| Desarrollo | 23 715 | 3 751 | Elegir hiperparámetros con `GroupKFold(3)` |
-| Validación | 5 080 | 804 | Comparar los cinco modelos ya ajustados y elegir el ganador |
-| Prueba | 5 091 | 804 | Evaluar una sola vez, al final |
+| Entrenamiento | 27 120 | 4 287 | Ajustar hiperparámetros y comparar con `GroupKFold(5)` |
+| Prueba | 6 766 | 1 072 | Evaluar una sola vez, al final |
 
-**Justificación.** Con dos grupos, el conjunto de prueba se usaría para elegir el
-modelo y la métrica final dejaría de ser una evaluación ciega. El tercer grupo
-separa dos decisiones distintas:
+**Justificación.** La versión anterior separaba desarrollo, validación y prueba.
+La validación terminaba haciendo lo mismo que la validación cruzada: comparar los
+cinco modelos ya ajustados. No tomaba ninguna decisión adicional y reducía los
+datos disponibles para entrenar. Con dos grupos:
 
-- **Desarrollo → hiperparámetros.** Se prueban combinaciones sin tocar
-  validación ni prueba.
-- **Validación → selección del modelo.** Se comparan los cinco modelos ya
-  ajustados; aquí se decide cuál gana.
-- **Prueba → medición final.** Se usa una sola vez. Ningún modelo se elige
-  mirando estos 5 091 hogares.
+- **Entrenamiento → ajuste y comparación.** Cada modelo se ajusta con
+  `GroupKFold(5)` y se compara con predicciones **out-of-fold**: cada hogar es
+  predicho por un modelo que no lo vio.
+- **Prueba → medición final.** Se usa una sola vez, después de congelar la
+  decisión. No se usa para elegir variables, modelos ni hiperparámetros.
 
 La separación es por **conglomerado**, no por hogar, para que hogares vecinos no
-queden en grupos distintos. Las intersecciones son cero.
+queden en grupos distintos. Las intersecciones son cero. El test se evalúa una
+sola vez a los cinco modelos para reportar; la selección se hizo antes, con la
+validación cruzada.
 
 ## 7. Reproducir la auditoría
 
@@ -124,7 +127,7 @@ python scripts/03_generar_resultados.py
 Hash SHA-256 de la base final:
 
 ```text
-590979d0e947a0685d0ad891a3581b6e348e5fb1aa26810c9739ed7917e9c28b
+29fe95dfcec1a500456c183cc2a639cc991ece9c6469b161ee931f2d1bb61168
 ```
 
 Si el hash cambia, cambió la base: revisar versión de los insumos o del código.

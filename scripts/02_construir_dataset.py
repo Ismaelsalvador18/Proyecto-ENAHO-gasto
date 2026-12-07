@@ -8,15 +8,19 @@ Entradas (data/raw):
   - 906-Modulo05/Enaho01a-2023-500.csv (empleo e ingresos, personas de 14+)
 
 Salida:
-  - data/processed/enaho_2023_hogares.csv   (dataset limpio)
-  - documentacion/diccionario_variables.csv          (documentación)
-  - resultados/manifiestos/split_manifest.json
+  - data/processed/enaho_2023_hogares.csv      (dataset limpio)
+  - documentacion/diccionario_variables.csv    (diccionario de las 55 columnas)
+  - resultados/manifiestos/split_manifest.json (partición 80/20 y hash)
+  - resultados/metricas/auditoria_limpieza.csv (controles de calidad)
+  - resultados/metricas/faltantes_por_columna.csv
 
 La unidad de análisis es el hogar. El target es el logaritmo del gasto total
-mensual per cápita: log(GASHOG2D / 12 / MIEPERHO).
+mensual per cápita: log(GASHOG2D / 12 / MIEPERHO). La partición es 80 %
+entrenamiento y 20 % prueba, por conglomerado y estratificada por dominio.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -29,11 +33,12 @@ RAW = RAIZ / "data" / "raw"
 PROC = RAIZ / "data" / "processed"
 DOCUMENTACION = RAIZ / "documentacion"
 MANIFIESTOS = RAIZ / "resultados" / "manifiestos"
-for carpeta in (PROC, DOCUMENTACION, MANIFIESTOS):
+METRICAS = RAIZ / "resultados" / "metricas"
+for carpeta in (PROC, DOCUMENTACION, MANIFIESTOS, METRICAS):
     carpeta.mkdir(parents=True, exist_ok=True)
 
 SEMILLA = 42
-FRACCION_PRUEBA = 0.30  # 15 % validación + 15 % prueba
+FRACCION_PRUEBA = 0.20  # 20 % prueba; el 80 % restante se usa con validación cruzada
 
 ENTRADAS = [
     RAW / "906-Modulo34" / "Sumaria-2023-12g.csv",
@@ -301,23 +306,16 @@ conglomerados = (
     .agg(lambda s: s.mode().iloc[0])
     .rename(columns={"CONGLOME": "conglome", "dominio": "dominio_predominante"})
 )
-desarrollo_cg, resto_cg = train_test_split(
+entrenamiento_cg, prueba_cg = train_test_split(
     conglomerados,
     test_size=FRACCION_PRUEBA,
     stratify=conglomerados["dominio_predominante"],
     random_state=SEMILLA,
 )
-validacion_cg, prueba_cg = train_test_split(
-    resto_cg,
-    test_size=0.5,
-    stratify=resto_cg["dominio_predominante"],
-    random_state=SEMILLA,
-)
 
 mapa_split = {}
 for nombre, bloque in [
-    ("desarrollo", desarrollo_cg),
-    ("validacion", validacion_cg),
+    ("entrenamiento", entrenamiento_cg),
     ("prueba", prueba_cg),
 ]:
     mapa_split.update({cg: nombre for cg in bloque["conglome"]})
@@ -347,39 +345,161 @@ columnas_salida = [
 ]
 datos[columnas_salida].to_csv(PROC / "enaho_2023_hogares.csv", index=False, encoding="utf-8")
 
-# Diccionario de variables construidas
-diccionario = pd.DataFrame([
-    ("clave_hogar", "Identificador del hogar: conglomerado-vivienda-hogar"),
-    ("split", "Partición fija por conglomerado: desarrollo, validacion o prueba"),
-    ("factor_expansion", "Factor de expansión anual de ENAHO (FACTOR07)"),
-    ("miembros", "Número de miembros del hogar (MIEPERHO)"),
-    ("perceptores", "Número de perceptores de ingresos del hogar (PERCEPHO)"),
-    ("log_gasto_pc", "Target: logaritmo del gasto total mensual per cápita (S/ de 2023)"),
-    ("gasto_pc_mes", "Gasto total mensual per cápita en soles (GASHOG2D/12/MIEPERHO)"),
-    ("log_ingreso_pc", "Logaritmo del ingreso neto mensual per cápita (INGHOG2D/12/MIEPERHO)"),
-    ("dependencia", "(menores de 15 + adultos de 65+) / personas de 15 a 64"),
-    ("tasa_ocupacion", "Ocupados (OCU500=1) / personas de 15 a 64"),
-    ("jefe_educ_anios", "Años de educación del jefe, construidos desde el nivel educativo (P301A)"),
-    ("hacinamiento", "Miembros del hogar / dormitorios (mínimo un dormitorio)"),
-    ("nbi_total", "Suma de las cinco necesidades básicas insatisfechas (0 a 5)"),
-], columns=["variable", "descripcion"])
+# ---------------------------------------------------------------------------
+# 9. Diccionario de variables: una fila por columna de la base final
+# ---------------------------------------------------------------------------
+diccionario = pd.DataFrame(
+    [
+        ("clave_hogar", "Identificador único del hogar: CONGLOME-VIVIENDA-HOGAR.", "identificador", "construida", "identificador"),
+        ("CONGLOME", "Código del conglomerado de muestreo.", "identificador", "módulo 34", "identificador / grupo"),
+        ("VIVIENDA", "Código de vivienda dentro del conglomerado.", "identificador", "módulo 34", "identificador"),
+        ("HOGAR", "Código de hogar dentro de la vivienda.", "identificador", "módulo 34", "identificador"),
+        ("UBIGEO", "Código de ubigeo de la vivienda.", "identificador", "módulo 34", "identificador"),
+        ("departamento", "Departamento derivado de los dos primeros dígitos del ubigeo.", "categórica", "derivada de UBIGEO", "predictor"),
+        ("dominio", "Dominio geográfico ENAHO (Costa, Sierra, Selva y Lima Metropolitana).", "categórica", "módulo 34 (DOMINIO)", "predictor"),
+        ("estrato", "Estrato muestral ENAHO.", "categórica", "módulo 34", "predictor / diseño"),
+        ("mes", "Mes de aplicación de la encuesta (1 a 12).", "categórica", "módulo 34", "predictor"),
+        ("split", "Partición fija por conglomerado: entrenamiento (80 %) o prueba (20 %).", "categórica", "construida", "diseño"),
+        ("factor_expansion", "Factor de expansión anual (FACTOR07); se usa solo para métricas ponderadas.", "numérica", "módulo 34", "diseño"),
+        ("miembros", "Número de miembros del hogar (MIEPERHO).", "numérica", "módulo 34", "predictor"),
+        ("personas_hogar", "Número de personas registradas en el hogar (TOTMIEHO).", "numérica", "módulo 34", "predictor / auxiliar"),
+        ("perceptores", "Número de perceptores de ingresos del hogar (PERCEPHO).", "numérica", "módulo 34", "predictor"),
+        ("ratio_perceptores", "Perceptores divididos entre miembros del hogar.", "numérica", "derivada", "predictor"),
+        ("n_menores_15", "Número de miembros menores de 15 años.", "numérica", "módulo 02", "predictor"),
+        ("n_adultos_65", "Número de miembros de 65 años o más.", "numérica", "módulo 02", "predictor"),
+        ("n_15_64", "Número de miembros de 15 a 64 años.", "numérica", "módulo 02", "predictor"),
+        ("n_mujeres", "Número de miembros mujeres.", "numérica", "módulo 02", "predictor"),
+        ("edad_promedio", "Edad promedio de los miembros del hogar (años).", "numérica", "módulo 02", "predictor"),
+        ("dependencia", "(menores de 15 + adultos de 65+) / personas de 15 a 64; faltante si no hay 15-64.", "numérica", "derivada", "predictor"),
+        ("jefe_edad", "Edad del jefe de hogar (años).", "numérica", "módulo 02", "predictor"),
+        ("jefe_mujer", "1 si el jefe de hogar es mujer; 0 si hombre.", "indicadora", "módulo 02", "predictor"),
+        ("jefe_casado", "1 si el jefe está casado o convive; 0 en otro caso.", "indicadora", "módulo 02", "predictor"),
+        ("jefe_nivel_educativo", "Nivel educativo del jefe (código P301A del módulo 05).", "categórica", "módulo 05", "predictor"),
+        ("jefe_educ_anios", "Años de educación del jefe, mapeados desde P301A.", "numérica", "módulo 05", "predictor"),
+        ("jefe_ocupado", "1 si el jefe está ocupado (OCU500=1); 0 en otro caso.", "indicadora", "módulo 05", "predictor"),
+        ("n_ocupados", "Número de miembros ocupados.", "numérica", "módulo 05", "predictor"),
+        ("tasa_ocupacion", "Ocupados / personas de 15 a 64; faltante si no hay 15-64.", "numérica", "derivada", "predictor"),
+        ("share_educ_secundaria", "Proporción de personas de 14+ con educación secundaria o más (P301A>=6).", "numérica", "módulo 05", "predictor"),
+        ("share_educ_superior", "Proporción de personas de 14+ con educación superior (P301A>=7).", "numérica", "módulo 05", "predictor"),
+        ("educ_promedio_anios", "Años de educación promedio de las personas de 14+.", "numérica", "módulo 05", "predictor"),
+        ("habitaciones", "Número de habitaciones de la vivienda (P104).", "numérica", "módulo 01", "predictor"),
+        ("dormitorios", "Número de dormitorios de la vivienda (P104A).", "numérica", "módulo 01", "predictor"),
+        ("hacinamiento", "Miembros del hogar / dormitorios (mínimo un dormitorio).", "numérica", "derivada", "predictor"),
+        ("tipo_vivienda", "Tipo de vivienda (P101).", "categórica", "módulo 01", "predictor"),
+        ("material_paredes", "Material predominante de las paredes (P102).", "categórica", "módulo 01", "predictor"),
+        ("material_pisos", "Material predominante de los pisos (P103).", "categórica", "módulo 01", "predictor"),
+        ("material_techo", "Material predominante del techo (P103A).", "categórica", "módulo 01", "predictor"),
+        ("tenencia", "Tenencia de la vivienda (P105A).", "categórica", "módulo 01", "predictor"),
+        ("fuente_agua", "Fuente de agua del hogar (P110).", "categórica", "módulo 01", "predictor"),
+        ("servicio_higienico", "Servicio higiénico del hogar (P111A).", "categórica", "módulo 01", "predictor"),
+        ("servicio_electrico", "Tipo de servicio eléctrico (P112A).", "categórica", "módulo 01", "predictor"),
+        ("combustible", "Combustible usado para cocinar (P113A).", "categórica", "módulo 01", "predictor"),
+        ("tiene_telefono_fijo", "1 si el hogar tiene teléfono fijo (P1141=1); 0 en otro caso.", "indicadora", "módulo 01", "predictor"),
+        ("tiene_celular", "1 si el hogar tiene celular (P1142=1); 0 en otro caso.", "indicadora", "módulo 01", "predictor"),
+        ("tiene_tv_cable", "1 si el hogar tiene TV cable (P1143=1); 0 en otro caso.", "indicadora", "módulo 01", "predictor"),
+        ("tiene_internet", "1 si el hogar tiene internet (P1144=1); 0 en otro caso.", "indicadora", "módulo 01", "predictor"),
+        ("nbi_total", "Suma de las cinco necesidades básicas insatisfechas (NBI1 a NBI5), de 0 a 5.", "numérica", "módulo 01", "predictor"),
+        ("ingreso_anual_hogar", "Ingreso neto anual del hogar (INGHOG2D), en soles.", "numérica", "módulo 34", "predictor / auxiliar"),
+        ("ingreso_pc_mes", "Ingreso neto mensual per cápita: INGHOG2D / 12 / MIEPERHO.", "numérica", "derivada", "predictor / auxiliar"),
+        ("log_ingreso_pc", "log(ingreso_pc_mes), con piso en 1 para evitar log(0).", "numérica", "derivada", "predictor"),
+        ("gasto_anual_hogar", "Gasto total bruto anual del hogar (GASHOG2D), en soles.", "numérica", "módulo 34", "auxiliar"),
+        ("gasto_pc_mes", "Gasto total mensual per cápita: GASHOG2D / 12 / MIEPERHO.", "numérica", "derivada", "auxiliar"),
+        ("log_gasto_pc", "Target: log(gasto_pc_mes), en logaritmos de soles por persona-mes.", "objetivo", "derivada", "target"),
+    ],
+    columns=["variable", "descripcion", "tipo", "fuente", "rol"],
+)
+assert len(diccionario) == len(columnas_salida), "El diccionario no cubre todas las columnas."
+assert diccionario["variable"].is_unique, "Hay variables repetidas en el diccionario."
+assert set(diccionario["variable"]) == set(columnas_salida), "El diccionario no coincide con la base."
 diccionario.to_csv(DOCUMENTACION / "diccionario_variables.csv", index=False, encoding="utf-8")
+
+# ---------------------------------------------------------------------------
+# 10. Auditoría de limpieza y calidad
+# ---------------------------------------------------------------------------
+def contar_outliers_iqr(serie: pd.Series) -> int:
+    q1, q3 = serie.quantile([0.25, 0.75])
+    iqr = q3 - q1
+    return int(((serie < q1 - 1.5 * iqr) | (serie > q3 + 1.5 * iqr)).sum())
+
+
+faltantes_por_columna = (
+    datos[columnas_salida]
+    .isna()
+    .mean()
+    .mul(100)
+    .round(2)
+    .rename("pct_faltante")
+    .rename_axis("variable")
+    .reset_index()
+)
+faltantes_por_columna.to_csv(
+    METRICAS / "faltantes_por_columna.csv", index=False, encoding="utf-8"
+)
+
+filas_con_faltantes = float(datos[columnas_salida].isna().any(axis=1).mean() * 100)
+outliers_soles = contar_outliers_iqr(datos["gasto_pc_mes"])
+outliers_log = contar_outliers_iqr(datos["log_gasto_pc"])
+gasto_mayor_ingreso = float(
+    (datos["gasto_anual_hogar"] > datos["ingreso_anual_hogar"]).mean() * 100
+)
+
+auditoria = pd.DataFrame(
+    [
+        ("Hogares en la sumaria", len(sumaria), "Registros de la base sumaria del módulo 34"),
+        ("Hogares en la base final", len(datos), "No se descartaron filas"),
+        ("Conglomerados", datos["CONGLOME"].nunique(), "Grupos usados en la partición"),
+        ("Departamentos", datos["departamento"].nunique(), "Cobertura geográfica"),
+        ("Duplicados de clave_hogar", int(datos["clave_hogar"].duplicated().sum()), "Llave CONGLOME-VIVIENDA-HOGAR"),
+        ("Duplicados de fila completa", int(datos.duplicated().sum()), "Filas idénticas"),
+        ("Target no positivo", int((datos["gasto_pc_mes"] <= 0).sum()), "gasto_pc_mes <= 0"),
+        ("Hogares sin miembros", int((datos["miembros"] <= 0).sum()), "miembros <= 0"),
+        ("Ingreso no positivo", int((datos["ingreso_pc_mes"] <= 0).sum()), "ingreso_pc_mes <= 0"),
+        ("Filas con algún faltante (%)", round(filas_con_faltantes, 2), "Antes de imputar dentro del pipeline"),
+        ("Faltante estructural dependencia (%)", round(float(datos["dependencia"].isna().mean() * 100), 2), "Hogares sin personas de 15 a 64"),
+        ("Faltante estructural tasa_ocupacion (%)", round(float(datos["tasa_ocupacion"].isna().mean() * 100), 2), "Hogares sin personas de 15 a 64"),
+        ("Outliers IQR en gasto_pc_mes (n)", outliers_soles, "Regla 1,5 IQR en soles; se conservan"),
+        ("Outliers IQR en log_gasto_pc (n)", outliers_log, "Regla 1,5 IQR en log; se conservan"),
+        ("Hogares que gastan más que su ingreso (%)", round(gasto_mayor_ingreso, 2), "Desahorro, transferencias o error de medición"),
+        ("Target mínimo (S/)", round(float(datos["gasto_pc_mes"].min()), 2), "Gasto mensual per cápita"),
+        ("Target máximo (S/)", round(float(datos["gasto_pc_mes"].max()), 2), "Gasto mensual per cápita"),
+        ("Target media (S/)", round(float(datos["gasto_pc_mes"].mean()), 2), "Gasto mensual per cápita"),
+        ("Target mediana (S/)", round(float(datos["gasto_pc_mes"].median()), 2), "Gasto mensual per cápita"),
+        ("Columnas finales", len(columnas_salida), "Base de modelado"),
+        ("Filas descartadas", 0, "La limpieza valida; no elimina hogares"),
+    ],
+    columns=["control", "valor", "detalle"],
+)
+auditoria.to_csv(
+    METRICAS / "auditoria_limpieza.csv", index=False, encoding="utf-8"
+)
+
+hash_base = hashlib.sha256(
+    (PROC / "enaho_2023_hogares.csv").read_bytes()
+).hexdigest()
 
 manifiesto = {
     "fuente": "ENAHO 2023, INEI. Módulos 01, 02, 05 y 34 (sumaria 12g).",
     "unidad": "hogar",
     "target": "log(GASHOG2D / 12 / MIEPERHO)",
     "semilla": SEMILLA,
+    "metodo_split": "Partición por conglomerado, estratificada por dominio",
     "fraccion_prueba": FRACCION_PRUEBA,
     "filas": int(len(datos)),
-    "hogares_por_split": datos["split"].value_counts().to_dict(),
+    "columnas": len(columnas_salida),
+    "hogares_por_split": {
+        nombre: int(cantidad)
+        for nombre, cantidad in datos["split"].value_counts().items()
+    },
     "conglomerados_por_split": {
-        nombre: int(len(bloque))
-        for nombre, bloque in [
-            ("desarrollo", desarrollo_cg),
-            ("validacion", validacion_cg),
-            ("prueba", prueba_cg),
-        ]
+        "entrenamiento": int(len(entrenamiento_cg)),
+        "prueba": int(len(prueba_cg)),
+    },
+    "auditoria": {
+        "duplicados_clave": int(datos["clave_hogar"].duplicated().sum()),
+        "filas_con_faltantes_pct": round(filas_con_faltantes, 2),
+        "outliers_iqr_soles": outliers_soles,
+        "outliers_iqr_log": outliers_log,
+        "gasto_mayor_ingreso_pct": round(gasto_mayor_ingreso, 2),
     },
     "target_resumen": {
         "media_log": float(datos["log_gasto_pc"].mean()),
@@ -387,6 +507,7 @@ manifiesto = {
         "min_log": float(datos["log_gasto_pc"].min()),
         "max_log": float(datos["log_gasto_pc"].max()),
     },
+    "hash_sha256": hash_base,
 }
 (MANIFIESTOS / "split_manifest.json").write_text(
     json.dumps(manifiesto, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -395,4 +516,5 @@ manifiesto = {
 print(f"Filas: {len(datos):,}")
 print(datos["split"].value_counts().to_string())
 print(f"Target: media={datos['log_gasto_pc'].mean():.4f}, sd={datos['log_gasto_pc'].std():.4f}")
+print(f"Hash SHA-256: {hash_base}")
 print(f"Guardado en {PROC / 'enaho_2023_hogares.csv'}")
