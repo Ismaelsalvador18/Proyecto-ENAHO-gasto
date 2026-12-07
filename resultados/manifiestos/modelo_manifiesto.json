@@ -9,57 +9,68 @@
     "unidad": "hogar",
     "target": "log(GASHOG2D / 12 / MIEPERHO)",
     "semilla": 42,
-    "fraccion_prueba": 0.3,
+    "metodo_split": "Partición por conglomerado, estratificada por dominio",
+    "fraccion_prueba": 0.2,
     "filas": 33886,
+    "columnas": 55,
     "hogares_por_split": {
-      "desarrollo": 23715,
-      "prueba": 5091,
-      "validacion": 5080
+      "entrenamiento": 27120,
+      "prueba": 6766
     },
     "conglomerados_por_split": {
-      "desarrollo": 3751,
-      "validacion": 804,
-      "prueba": 804
+      "entrenamiento": 4287,
+      "prueba": 1072
+    },
+    "auditoria": {
+      "duplicados_clave": 0,
+      "filas_con_faltantes_pct": 20.03,
+      "outliers_iqr_soles": 1927,
+      "outliers_iqr_log": 264,
+      "gasto_mayor_ingreso_pct": 36.3
     },
     "target_resumen": {
       "media_log": 6.501914148414578,
       "sd_log": 0.6842751614720113,
       "min_log": 3.5233314851568234,
       "max_log": 9.282354724535587
-    }
+    },
+    "hash_sha256": "29fe95dfcec1a500456c183cc2a639cc991ece9c6469b161ee931f2d1bb61168"
   },
-  "modelo_ganador": "SVMR",
+  "modelo_ganador": "MLP",
   "mejores_parametros": {
-    "modelo__C": 0.5,
-    "modelo__epsilon": 0.2,
-    "modelo__gamma": "scale"
+    "modelo__alpha": 0.001,
+    "modelo__hidden_layer_sizes": [
+      128,
+      64
+    ]
   },
-  "metricas_validacion": {
-    "rmse_cv": 0.33891036837650845,
-    "mse": 0.11139752696261362,
-    "rmse": 0.33376268060197145,
-    "mae": 0.2566254742176218,
-    "r2": 0.7681986880725657
+  "metricas_cv": {
+    "rmse_media": 0.3362950599952576,
+    "rmse_sd": 0.0037634763236889424,
+    "r2_media": 0.7572117124954241,
+    "pliegues_ganados": 4
   },
   "metricas_prueba": {
-    "mse": 0.10830429976337118,
-    "rmse": 0.3290961861878244,
-    "mae": 0.25249863394412086,
-    "r2": 0.7645142893215707
+    "mse": 0.11008035469380445,
+    "rmse": 0.3317835961795044,
+    "mae": 0.2541951728778891,
+    "r2": 0.7684101420220428,
+    "rmse_ic95": [
+      0.32449202112150416,
+      0.3392443410755084
+    ],
+    "r2_ic95": [
+      0.7569572303017814,
+      0.7788323357081066
+    ],
+    "mae_soles": 207.240066861885,
+    "rmse_soles": 346.78492688249145
   },
-  "metricas_prueba_ponderadas": {
-    "rmse": 0.3357811669465596,
-    "mae": 0.2569979147480169,
-    "r2": 0.746728329696047
-  },
-  "mae_soles": 203.18037421989683,
-  "rmse_soles": 336.2614390837581,
-  "error_relativo_mediano_pct": 19.40853111010565,
-  "vectores_soporte": 14636,
-  "tiempo_ajuste_final_s": 29.520849466323853,
-  "tiempo_prediccion_final_s": 7.012076139450073,
+  "vectores_soporte": 13833,
+  "tiempo_ajuste_final_s": 7.631795406341553,
+  "tiempo_prediccion_final_s": 0.05950927734375,
   "n_predictores": 43,
-  "hash_base": "590979d0e947a0685d0ad891a3581b6e348e5fb1aa26810c9739ed7917e9c28b",
+  "hash_base": "29fe95dfcec1a500456c183cc2a639cc991ece9c6469b161ee931f2d1bb61168",
   "versiones": {
     "python": "3.14.4",
     "pandas": "3.1.1",

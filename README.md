@@ -36,10 +36,10 @@ En `data/` no hay métricas ni predicciones: todo eso está en
 |---|---|
 | [`data/README.md`](data/README.md) | Mapa de `data/`: solo dataset inicial y dataset limpio |
 | [`data/processed/enaho_2023_hogares.csv`](data/processed/enaho_2023_hogares.csv) | Base de modelado: 33 886 hogares × 55 columnas |
-| [`documentacion/diccionario_variables.csv`](documentacion/diccionario_variables.csv) | Diccionario de las variables construidas |
-| [`documentacion/limpieza_datos.md`](documentacion/limpieza_datos.md) | Auditoría: filas conservadas, duplicados, faltantes, outliers y partición |
+| [`documentacion/diccionario_variables.csv`](documentacion/diccionario_variables.csv) | Diccionario de las 55 variables |
+| [`documentacion/limpieza_datos.md`](documentacion/limpieza_datos.md) | Auditoría: filas, duplicados, faltantes, outliers y partición |
 | [`documentacion/origen_datos.md`](documentacion/origen_datos.md) | Fuente, módulos, llaves y transformaciones |
-| [`resultados/README.md`](resultados/README.md) | Índice de métricas, predicciones y manifiestos del modelo |
+| [`resultados/README.md`](resultados/README.md) | Índice de métricas, predicciones y manifiestos |
 
 La base se construye con cuatro módulos de ENAHO 2023:
 
@@ -60,107 +60,159 @@ construye con [`scripts/02_construir_dataset.py`](scripts/02_construir_dataset.p
 |---|---|
 | Población | Hogares ENAHO 2023 con gasto positivo, al menos un miembro e ingreso positivo |
 | Predictores | Composición, jefe, educación, empleo, vivienda, servicios, dominio, departamento, mes y log del ingreso per cápita |
-| Separación | 70 % desarrollo, 15 % validación y 15 % prueba, **por conglomerado** y estratificada por dominio; semilla 42 |
-| Validación interna | `GroupKFold` de 3 pliegues por conglomerado, solo en desarrollo |
+| Separación | **80 % entrenamiento / 20 % prueba**, por conglomerado y estratificada por dominio; semilla 42 |
+| Validación interna | `GroupKFold` de **5 pliegues** por conglomerado, solo en entrenamiento |
 | Métrica principal | RMSE en la escala logarítmica |
-| Desempate | MAE en validación |
-| Línea base | Mediana del target en desarrollo |
+| Desempate | MAE |
+| Línea base | Mediana del target en entrenamiento |
 | Prueba | Una sola evaluación, después de fijar el modelo |
 | Alcance | Asociación predictiva, no causalidad |
 
 La separación por conglomerado evita que hogares vecinos —entrevistados por el
-mismo encuestador— queden repartidos entre desarrollo y prueba.
+mismo encuestador— queden repartidos entre entrenamiento y prueba. La
+comparación de modelos se hace con predicciones **out-of-fold** dentro del 80 %
+de entrenamiento; la prueba no participa en ninguna decisión. No se usa un tercer
+grupo de validación porque repetiría la comparación de la validación cruzada y
+reduciría los datos disponibles para ajustar.
 
 ## Modelos comparados
 
 Se comparan los cinco modelos de la rúbrica con el mismo conjunto de variables,
-la misma separación y la misma métrica:
+la misma partición y la misma métrica:
 
-1. Regresión Lineal (OLS).
-2. KNNR (`KNeighborsRegressor`), con ponderación por distancia.
-3. ANNR (`MLPRegressor`), red neuronal de perceptrones multicapa.
-4. DTR (`DecisionTreeRegressor`).
-5. SVMR (`SVR` con kernel RBF).
+1. Regresión Lineal Múltiple (OLS).
+2. KNN (`KNeighborsRegressor`), con ponderación por distancia.
+3. MLP (`MLPRegressor`), red neuronal de perceptrones multicapa.
+4. Árbol de Decisión (`DecisionTreeRegressor`) para regresión.
+5. SVR (`SVR` con kernel RBF), máquina de vectores de soporte para regresión.
 
-Los hiperparámetros se ajustan solo con desarrollo. KNNR y SVMR usan búsqueda
-exhaustiva; ANNR y DTR, búsqueda aleatoria. La validación solo compara los modelos
-ya ajustados.
+Los hiperparámetros se ajustan solo con entrenamiento, con `GroupKFold(5)`. Las
+rejillas se diseñaron para poder graficar la curva de cada parámetro: no se
+prueban combinaciones al azar. La comparación usa las mismas cinco particiones
+para todos los modelos.
 
-| Modelo | MSE validación | RMSE validación | MAE validación | R² validación |
-|---|---:|---:|---:|---:|
-| **SVMR** | **0,1114** | **0,3338** | **0,2566** | **0,7682** |
-| ANNR | 0,1131 | 0,3364 | 0,2592 | 0,7646 |
-| Regresión Lineal | 0,1159 | 0,3405 | 0,2630 | 0,7587 |
-| DTR | 0,1341 | 0,3662 | 0,2812 | 0,7209 |
-| KNNR | 0,1559 | 0,3948 | 0,3103 | 0,6757 |
-| Línea base (media) | 0,4811 | 0,6936 | 0,5538 | −0,0010 |
+### Comparación en validación cruzada (out-of-fold)
 
-El ganador es **SVMR** con `C=0,5`, `epsilon=0,2` y `gamma='scale'`. La ANNR
-queda segunda con dos capas ocultas (64 y 32), activación `tanh`, `alpha=1e-4`,
-`learning_rate_init=0,003` y `batch_size=256`. La diferencia entre ambos es de
-solo 0,0026 de RMSE: la mejora es real pero modesta.
+| Modelo | MSE | RMSE | MAE | R² | Pliegues ganados |
+|---|---:|---:|---:|---:|---:|
+| **MLP** | **0,1131** | **0,3363** | **0,2588** | **0,7575** | **4 de 5** |
+| SVR | 0,1135 | 0,3369 | 0,2594 | 0,7566 | 1 de 5 |
+| Regresión Lineal | 0,1160 | 0,3407 | 0,2621 | 0,7512 | 0 |
+| Árbol de Decisión | 0,1362 | 0,3690 | 0,2832 | 0,7081 | 0 |
+| KNN | 0,1574 | 0,3967 | 0,3119 | 0,6626 | 0 |
 
-| Modelo | Mejor configuración |
+El **MLP** gana la validación cruzada con **0,3363** de RMSE, pero el **SVR**
+queda a solo **0,0006**: son dos modelos estadísticamente indistinguibles. El
+MLP gana 4 de 5 pliegues y es más barato de entrenar; el SVR gana 1 pliegue y
+queda primero en la prueba por un margen aún menor.
+
+### Mejor configuración
+
+| Modelo | Configuración elegida |
 |---|---|
 | Regresión Lineal | Sin hiperparámetros |
-| KNNR | `n_neighbors=30`, `weights='distance'`, `p=2` |
-| ANNR | capas `(64, 32)`, `tanh`, `alpha=1e-4`, `lr=0,003`, `batch_size=256` |
-| DTR | `max_depth=10`, `min_samples_leaf=100`, `max_features=0,7` |
-| SVMR | `C=0,5`, `epsilon=0,2`, `gamma='scale'` |
+| KNN | `n_neighbors=20`, `weights='distance'`, `p=2` |
+| MLP | capas `(128, 64)`, `tanh`, `alpha=1e-3`, `lr=3e-3`, `batch_size=256`, early stopping |
+| Árbol de Decisión | `max_depth=12`, `min_samples_leaf=50`, `max_features=0,7` |
+| SVR | `C=0,5`, `epsilon=0,2`, `gamma='scale'` |
+
+### Diagnóstico de profundidad del MLP
+
+La rejilla principal cubrió arquitecturas de 1 y 2 capas ocultas. Como chequeo
+adicional se probaron 3 y 4 capas con la misma CV de 5 pliegues y los mismos
+hiperparámetros. La mejor variante de 4 capas, `(128, 64, 32, 16)`, obtiene
+**0,335554** frente a **0,336295** del modelo registrado `(128, 64)`: una mejora
+de **0,00074**, menor que la desviación entre pliegues (≈0,003).
+
+El modelo final no cambia: sigue siendo el MLP de **2 capas ocultas** elegido en
+la rejilla pre-registrada, con **28 673 parámetros** y **36 épocas**. La prueba
+no se reutilizó para evaluar las variantes más profundas. La figura y la tabla
+del diagnóstico están en:
+
+- `notebooks/figuras/archivo/prueba_capas_mlp.png`
+- `resultados/metricas/archivo/prueba_capas_mlp.csv`
+
+## Resultado final en prueba
+
+Los cinco modelos se reentrenan con los 27 120 hogares de entrenamiento y se
+evalúan una sola vez en los **6 766 hogares de prueba**. La decisión ya estaba
+fijada con la validación cruzada.
+
+| Modelo | MSE | RMSE | MAE | R² | MAE en soles | Error relativo mediano |
+|---|---:|---:|---:|---:|---:|---:|
+| **MLP** | **0,1101** | **0,3318** | **0,2542** | **0,7684** | **S/ 207** | **19,9 %** |
+| SVR | 0,1095 | 0,3309 | 0,2538 | 0,7697 | S/ 207 | 19,6 % |
+| Regresión Lineal | 0,1121 | 0,3348 | 0,2583 | 0,7642 | S/ 212 | 20,2 % |
+| Árbol de Decisión | 0,1321 | 0,3634 | 0,2805 | 0,7222 | S/ 231 | 22,2 % |
+| KNN | 0,1572 | 0,3965 | 0,3112 | 0,6693 | S/ 256 | 24,9 % |
+| Línea base (mediana) | 0,4757 | 0,6897 | 0,5504 | −0,0007 | S/ 441 | 44,1 % |
+
+El modelo reduce el RMSE de la línea base en **52 %**. El intervalo bootstrap al
+95 % del RMSE del MLP es [0,3245; 0,3392]; el del SVR, [0,3235; 0,3379]. Las
+métricas ponderadas por `FACTOR07` son casi idénticas (RMSE 0,3377 para MLP y
+0,3362 para SVR), así que el resultado no depende de unos pocos hogares con peso
+alto.
+
+**Lectura honesta.** El MLP gana la validación cruzada por 0,0006 y el SVR gana
+la prueba por 0,0009. La diferencia es mucho menor que la variación entre
+pliegues; no se puede afirmar que uno sea claramente superior. La selección se
+hizo con validación cruzada, antes de mirar la prueba. Si se prioriza el costo, el
+MLP es más barato; si se prioriza el mínimo error en prueba, el SVR.
+
+## Sensibilidad
+
+| Variante | RMSE en log | R² | MAE en soles |
+|---|---:|---:|---:|
+| Principal (MLP) | 0,3318 | 0,7684 | S/ 207 |
+| Sin `log_ingreso_pc` | 0,4190 | 0,6307 | S/ 270 |
+| Sin outliers extremos del target | 0,3312 | 0,7692 | S/ 209 |
+| Ponderado por `FACTOR07` | 0,3377 | 0,7444 | — |
+| Retransformación con smearing | 0,3318 | 0,7684 | S/ 208 |
+
+Sin ingreso, el R² baja de 0,768 a 0,631: el ingreso es el predictor dominante,
+pero las características estructurales solas siguen explicando una parte
+importante. Excluir el 1 % extremo del target no cambia el resultado, lo que
+respalda la decisión de conservar los outliers.
+
+## Errores por segmento
+
+El error es menor en Costa Centro (RMSE 0,267) y Costa Norte (0,294), y mayor en
+Sierra Centro (0,370), Sierra Sur (0,349) y Sierra Norte (0,345). Por quintil de
+ingreso, el RMSE más alto aparece en Q1 (0,350) y el R² más bajo en Q2 y Q3
+(0,244); en Q5 sube a 0,544. La calibración por deciles sigue la diagonal, con una
+ligera subestimación en la cola alta. Esas diferencias son la principal línea de
+mejora, por ejemplo con modelos por dominio o variables locales.
 
 ## Estructuras de datos y costo
 
 | Modelo | Estructura principal | Costo de entrenamiento | Costo de predicción |
 |---|---|---|---|
 | Regresión Lineal | Matriz \(X\) y coeficientes (QR/SVD) | \(O(np^2)\) | \(O(p)\) |
-| KNNR | KD-tree/BallTree; con 158 columnas cae a fuerza bruta | \(O(np)\) | \(O(np)\) |
-| ANNR | Matrices de pesos y retropropagación | \(O(\text{épocas} \cdot n \cdot \text{parámetros})\) | \(O(\text{parámetros})\) |
-| DTR | Árbol binario de decisión | \(O(np \log n)\) | \(O(\text{profundidad})\) |
-| SVMR | Matriz de kernel y vectores de soporte | \(O(n^2)\) a \(O(n^3)\) | \(O(n_{sv} \cdot p)\) |
+| KNN | KD-tree/BallTree; con 158 columnas cae a fuerza bruta | \(O(np)\) | \(O(np)\) |
+| MLP | Matrices de pesos y retropropagación | \(O(\text{épocas} \cdot n \cdot \text{parámetros})\) | \(O(\text{parámetros})\) |
+| Árbol de Decisión | Árbol binario de decisión | \(O(np \log n)\) | \(O(\text{profundidad})\) |
+| SVR | Matriz de kernel y vectores de soporte | \(O(n^2)\) a \(O(n^3)\) | \(O(n_{sv} \cdot p)\) |
 
-La matriz de diseño queda en **23 715 × 158** después del one-hot. KNNR elige
+La matriz de diseño queda en **27 120 × 158** después del one-hot. KNN elige
 fuerza bruta (`_fit_method='brute'`), no KD-tree, porque en 158 dimensiones el
-árbol pierde ventaja. El DTR queda con profundidad 10 y 173 hojas. El SVMR usa
-**12 137 vectores de soporte** en desarrollo y **14 636** al reentrenar con
-desarrollo + validación.
+árbol pierde ventaja. El árbol queda con profundidad 12 y 399 hojas. El MLP tiene
+**28 673 parámetros** y 36 épocas. El SVR usa **13 833 vectores de soporte** de
+27 120 hogares.
 
-Tiempos medidos en un reajuste sobre desarrollo y predicción sobre validación:
+Tiempos medidos en el ajuste final sobre entrenamiento y la predicción de los
+6 766 hogares de prueba:
 
 | Modelo | Ajuste (s) | Predicción (s) |
 |---|---:|---:|
-| Regresión Lineal | 0,25 | 0,028 |
-| KNNR | 0,10 | 0,218 |
-| ANNR | 4,16 | 0,035 |
-| DTR | 0,26 | 0,013 |
-| SVMR | 20,24 | 5,325 |
+| Regresión Lineal | 0,29 | 0,03 |
+| KNN | 0,18 | 0,34 |
+| MLP | 7,63 | 0,06 |
+| Árbol de Decisión | 0,37 | 0,02 |
+| SVR | 31,11 | 11,94 |
 
-El ajuste final del SVMR con 28 795 hogares tarda unos **30 s** y la predicción de
-los 5 091 hogares de prueba, **7 s**. Es el precio de su mejor RMSE.
-
-## Resultado final en prueba
-
-El modelo se reentrena con desarrollo + validación (28 795 hogares) y se evalúa
-una sola vez en los 5 091 hogares de prueba.
-
-| Métrica | Modelo | Línea base |
-|---|---:|---:|
-| MSE en log | **0,1083** | 0,4602 |
-| RMSE en log | **0,3291** | 0,6784 |
-| MAE en log | **0,2525** | 0,5388 |
-| R² en log | **0,7645** | −0,0007 |
-| MAE en soles por persona-mes | **S/ 203** | S/ 431 |
-| RMSE en soles por persona-mes | **S/ 336** | S/ 710 |
-| Error relativo mediano | **19,4 %** | 43,4 % |
-| RMSE ponderado por `FACTOR07` | **0,3358** | 0,6702 |
-
-El modelo reduce el RMSE de la línea base en **51,5 %**. Las métricas ponderadas
-son casi idénticas a las no ponderadas, así que el resultado no depende de unos
-pocos hogares con peso alto.
-
-**Sensibilidad sin ingreso.** Al quitar `log_ingreso_pc`, el RMSE de prueba sube
-de 0,3291 a 0,4148 y el R² baja de 0,7645 a 0,6259. El ingreso es el predictor
-dominante, pero las características estructurales solas siguen explicando el
-63 % de la varianza.
+El SVR es el más caro en ambas fases: la matriz de kernel crece con \(n^2\) y la
+predicción evalúa el kernel contra miles de vectores de soporte. Su ventaja en
+prueba es de 0,0009 de RMSE; esa es la contrapartida a considerar.
 
 ## Estructura del proyecto
 
@@ -182,32 +234,49 @@ proyecto-enaho-gasto/
 │   ├── origen_datos.md          # fuente, llaves y transformaciones
 │   └── limpieza_datos.md        # auditoría de filas, faltantes, outliers y split
 ├── notebooks/
-│   ├── 01_desarrollo.ipynb      # notebook ejecutado (único)
+│   ├── 01_desarrollo.ipynb      # notebook ejecutado (único versionado)
 │   └── figuras/                 # figuras del análisis
-│       └── archivo/             # figuras de EDA y versiones anteriores
+│       └── archivo/             # diagnóstico de profundidad del MLP
 ├── scripts/
 │   ├── 01_descargar_enaho.py    # descarga y descomprime los módulos
-│   ├── 02_construir_dataset.py  # construye la base y el split fijo
-│   └── 03_generar_resultados.py # predicciones, casos y figuras
+│   ├── 02_construir_dataset.py  # construye la base, el diccionario y el split
+│   ├── 03_generar_resultados.py # figura y casos desde las predicciones
+│   └── 04_diagnostico_capas_mlp.py # diagnóstico de profundidad (solo train)
 ├── requirements.txt
 └── README.md
 ```
 
 ## Figuras del análisis
 
+Todas están en `notebooks/figuras/`:
+
 | Archivo | Contenido |
 |---|---|
-| `figuras/distribucion_gasto.png` | Distribución del gasto y del logaritmo |
-| `figuras/correlaciones.png` | Matriz de correlación de las principales variables numéricas |
-| `figuras/comparacion_modelos.png` | RMSE de validación de los cinco modelos |
-| `figuras/real_vs_predicho_prueba.png` | Los cinco modelos sobre los mismos 60 hogares + RMSE en los 5 091 hogares de prueba |
+| `distribucion_gasto.png` | Gasto en soles y logaritmo |
+| `atipicos_gasto.png` | Boxplots de atípicos en soles y log |
+| `correlaciones.png` | Matriz de correlación |
+| `ingreso_vs_gasto.png` | Relación ingreso-gasto en log |
+| `gasto_por_dominio.png` | Gasto mediano por dominio |
+| `tuning_knn.png` | RMSE vs número de vecinos |
+| `tuning_arbol.png` | Heatmap profundidad × hojas y brecha train-CV |
+| `tuning_mlp.png` | Heatmap arquitectura × regularización |
+| `tuning_svr.png` | Heatmap C × epsilon |
+| `comparacion_modelos.png` | Barras de RMSE y R² con error bars |
+| `ranking_pliegues.png` | Estabilidad nivel 1: puesto por pliegue |
+| `comparacion_predicciones.png` | Predicciones out-of-fold de los cinco modelos |
+| `ecdf_errores.png` | ECDF del error absoluto |
+| `real_vs_predicho_prueba.png` | Los cinco modelos sobre 60 hogares de prueba |
+| `residuos_prueba.png` | Residuos, dispersión y QQ-plot |
+| `calibracion_deciles.png` | Calibración por deciles |
+| `error_por_dominio.png` | RMSE por dominio |
+| `cv_vs_prueba.png` | RMSE y R² en CV vs prueba |
+| `importancia_variables.png` | Importancia por permutación |
+| `escalamiento.png` | Tiempo de ajuste vs tamaño de muestra |
+| `archivo/prueba_capas_mlp.png` | Diagnóstico de 1 a 4 capas ocultas del MLP (solo CV) |
 
-En `figuras/archivo/` quedan las figuras de EDA y las versiones anteriores que
-no se usan en el análisis principal. Se conservan para trazabilidad; el notebook
-las vuelve a generar allí si se ejecuta completo.
-
-El notebook también incluye una tabla con el método de búsqueda, el número de
-combinaciones y la mejor configuración de hiperparámetros de cada modelo.
+En `figuras/archivo/` queda el diagnóstico de profundidad del MLP. Las versiones
+anteriores del trabajo se eliminaron para no mezclar resultados viejos con los
+actuales.
 
 ## Reproducción
 
@@ -219,20 +288,22 @@ pip install -r requirements.txt
 # 1. Descargar y descomprimir los módulos de ENAHO 2023
 python scripts/01_descargar_enaho.py
 
-# 2. Construir la base de hogares y la separación fija
+# 2. Construir la base, el diccionario y la partición 80/20
 python scripts/02_construir_dataset.py
 
 # 3. Ejecutar el notebook
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_desarrollo.ipynb
 
-# 4. Generar predicciones, casos y figuras
-#    (salidas en resultados/metricas y resultados/predicciones)
+# 4. Regenerar la figura de prueba y los casos desde las predicciones
 python scripts/03_generar_resultados.py
+
+# 5. Diagnóstico de profundidad del MLP (opcional, solo entrenamiento)
+python scripts/04_diagnostico_capas_mlp.py
 ```
 
 La semilla es **42** y la partición queda guardada en la base; el notebook no
-vuelve a sortearla. Las figuras del análisis quedan en `notebooks/figuras/` y
-las de EDA o versiones anteriores en `notebooks/figuras/archivo/`.
+vuelve a sortearla. El hash de la base y las versiones quedan en
+`resultados/manifiestos/modelo_manifiesto.json`.
 
 ## Limitaciones
 
@@ -252,16 +323,11 @@ las de EDA o versiones anteriores en `notebooks/figuras/archivo/`.
    pero el MAE en soles sigue siendo sensible a ellos.
 6. **Geografía agregada.** Se usa dominio y departamento; no se explota la
    variación distrital ni el panel de ENAHO.
-7. **Prueba única.** El resultado es una estimación con incertidumbre muestral;
-   no se reportan intervalos de confianza.
-
-## Resultados por segmento
-
-El error es menor en Costa Norte (RMSE 0,286) y Costa Centro (0,289), y mayor en
-Sierra Norte (0,357), Sierra Sur (0,349) y Sierra Centro (0,342). Por quintil de
-ingreso, el RMSE más alto aparece en Q1 (0,351) y el R² más bajo en Q2 (0,250) y
-Q3 (0,275). Esas diferencias son la principal línea de mejora, por ejemplo con
-modelos por dominio o variables locales.
+7. **CV no anidada.** Los hiperparámetros y la comparación usan las mismas
+   particiones; la prueba final es la salvaguarda. Una CV anidada sería más
+   estricta, pero multiplicaría el costo.
+8. **Prueba única.** El resultado es una estimación con incertidumbre muestral;
+   se reportan intervalos bootstrap, no errores estándar de diseño.
 
 ## Prueba reproducible
 
