@@ -22,6 +22,14 @@
     "outliers_iqr_log": 264,
     "gasto_mayor_ingreso_pct": 36.3
   },
+  "atipicos": {
+    "criterio_principal": "IQR 1,5 en log_gasto_pc",
+    "iqr_log_bajos": 81,
+    "iqr_log_altos": 183,
+    "gasto_lt_50": 4,
+    "gasto_lt_100": 63,
+    "decision": "Se conservan; se reporta sensibilidad"
+  },
   "target_resumen": {
     "media_log": 6.501914148414578,
     "sd_log": 0.6842751614720113,

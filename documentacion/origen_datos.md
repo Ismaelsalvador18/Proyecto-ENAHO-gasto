@@ -241,6 +241,7 @@ estable que un único 15 % de validación. La prueba sigue siendo ciega.
 | `resultados/manifiestos/split_manifest.json` | Semilla, tamaños, auditoría y hash |
 | `resultados/metricas/auditoria_limpieza.csv` | Controles de filas, target y outliers |
 | `resultados/metricas/faltantes_por_columna.csv` | Porcentaje de faltantes por variable |
+| `resultados/metricas/atipicos_criterios.csv` | Criterios, límites y conteos de atípicos |
 | `resultados/metricas/ajuste_hiperparametros.csv` | Configuraciones evaluadas y RMSE CV/train |
 | `resultados/metricas/comparacion_modelos.csv` | Métricas de los cinco modelos en CV out-of-fold |
 | `resultados/metricas/evaluacion_prueba.csv` | Métricas finales de los cinco modelos y línea base |

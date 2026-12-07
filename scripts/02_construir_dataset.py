@@ -13,6 +13,7 @@ Salida:
   - resultados/manifiestos/split_manifest.json (partición 80/20 y hash)
   - resultados/metricas/auditoria_limpieza.csv (controles de calidad)
   - resultados/metricas/faltantes_por_columna.csv
+  - resultados/metricas/atipicos_criterios.csv (criterios y conteos)
 
 La unidad de análisis es el hogar. El target es el logaritmo del gasto total
 mensual per cápita: log(GASHOG2D / 12 / MIEPERHO). La partición es 80 %
@@ -473,6 +474,80 @@ auditoria.to_csv(
     METRICAS / "auditoria_limpieza.csv", index=False, encoding="utf-8"
 )
 
+# Criterios de atípicos: se declaran y se comparan; no se eliminan hogares.
+q1_log, q3_log = datos["log_gasto_pc"].quantile([0.25, 0.75])
+iqr_log = q3_log - q1_log
+lim_inf_log, lim_sup_log = q1_log - 1.5 * iqr_log, q3_log + 1.5 * iqr_log
+
+q1_sol, q3_sol = datos["gasto_pc_mes"].quantile([0.25, 0.75])
+iqr_sol = q3_sol - q1_sol
+lim_inf_sol, lim_sup_sol = q1_sol - 1.5 * iqr_sol, q3_sol + 1.5 * iqr_sol
+
+p005 = float(datos["gasto_pc_mes"].quantile(0.005))
+p995 = float(datos["gasto_pc_mes"].quantile(0.995))
+
+criterios_atipicos = pd.DataFrame(
+    [
+        {
+            "criterio": "IQR 1,5 en log_gasto_pc",
+            "limite_inferior": lim_inf_log,
+            "limite_superior": lim_sup_log,
+            "n_bajos": int((datos["log_gasto_pc"] < lim_inf_log).sum()),
+            "n_altos": int((datos["log_gasto_pc"] > lim_sup_log).sum()),
+            "n_total": int(
+                ((datos["log_gasto_pc"] < lim_inf_log)
+                 | (datos["log_gasto_pc"] > lim_sup_log)).sum()
+            ),
+            "decision": "Criterio principal; se conservan y se prueba sensibilidad",
+        },
+        {
+            "criterio": "IQR 1,5 en gasto_pc_mes (S/)",
+            "limite_inferior": lim_inf_sol,
+            "limite_superior": lim_sup_sol,
+            "n_bajos": int((datos["gasto_pc_mes"] < lim_inf_sol).sum()),
+            "n_altos": int((datos["gasto_pc_mes"] > lim_sup_sol).sum()),
+            "n_total": int(
+                ((datos["gasto_pc_mes"] < lim_inf_sol)
+                 | (datos["gasto_pc_mes"] > lim_sup_sol)).sum()
+            ),
+            "decision": "Detecta la cola alta; se conservan",
+        },
+        {
+            "criterio": "Percentiles 0,5 y 99,5 de gasto_pc_mes",
+            "limite_inferior": p005,
+            "limite_superior": p995,
+            "n_bajos": int((datos["gasto_pc_mes"] < p005).sum()),
+            "n_altos": int((datos["gasto_pc_mes"] > p995).sum()),
+            "n_total": int(
+                ((datos["gasto_pc_mes"] < p005)
+                 | (datos["gasto_pc_mes"] > p995)).sum()
+            ),
+            "decision": "Chequeo no paramétrico; se conservan",
+        },
+        {
+            "criterio": "Gasto per cápita < S/ 50",
+            "limite_inferior": 50.0,
+            "limite_superior": None,
+            "n_bajos": int((datos["gasto_pc_mes"] < 50).sum()),
+            "n_altos": 0,
+            "n_total": int((datos["gasto_pc_mes"] < 50).sum()),
+            "decision": "Bandera de revisión; no se elimina",
+        },
+        {
+            "criterio": "Gasto per cápita < S/ 100",
+            "limite_inferior": 100.0,
+            "limite_superior": None,
+            "n_bajos": int((datos["gasto_pc_mes"] < 100).sum()),
+            "n_altos": 0,
+            "n_total": int((datos["gasto_pc_mes"] < 100).sum()),
+            "decision": "Bandera de revisión; no se elimina",
+        },
+    ]
+)
+criterios_atipicos.to_csv(
+    METRICAS / "atipicos_criterios.csv", index=False, encoding="utf-8"
+)
+
 hash_base = hashlib.sha256(
     (PROC / "enaho_2023_hogares.csv").read_bytes()
 ).hexdigest()
@@ -500,6 +575,14 @@ manifiesto = {
         "outliers_iqr_soles": outliers_soles,
         "outliers_iqr_log": outliers_log,
         "gasto_mayor_ingreso_pct": round(gasto_mayor_ingreso, 2),
+    },
+    "atipicos": {
+        "criterio_principal": "IQR 1,5 en log_gasto_pc",
+        "iqr_log_bajos": int((datos["log_gasto_pc"] < lim_inf_log).sum()),
+        "iqr_log_altos": int((datos["log_gasto_pc"] > lim_sup_log).sum()),
+        "gasto_lt_50": int((datos["gasto_pc_mes"] < 50).sum()),
+        "gasto_lt_100": int((datos["gasto_pc_mes"] < 100).sum()),
+        "decision": "Se conservan; se reporta sensibilidad",
     },
     "target_resumen": {
         "media_log": float(datos["log_gasto_pc"].mean()),

@@ -28,6 +28,14 @@
       "outliers_iqr_log": 264,
       "gasto_mayor_ingreso_pct": 36.3
     },
+    "atipicos": {
+      "criterio_principal": "IQR 1,5 en log_gasto_pc",
+      "iqr_log_bajos": 81,
+      "iqr_log_altos": 183,
+      "gasto_lt_50": 4,
+      "gasto_lt_100": 63,
+      "decision": "Se conservan; se reporta sensibilidad"
+    },
     "target_resumen": {
       "media_log": 6.501914148414578,
       "sd_log": 0.6842751614720113,
@@ -67,8 +75,8 @@
     "rmse_soles": 346.78492688249145
   },
   "vectores_soporte": 13833,
-  "tiempo_ajuste_final_s": 7.631795406341553,
-  "tiempo_prediccion_final_s": 0.05950927734375,
+  "tiempo_ajuste_final_s": 9.046020984649658,
+  "tiempo_prediccion_final_s": 0.05991935729980469,
   "n_predictores": 43,
   "hash_base": "29fe95dfcec1a500456c183cc2a639cc991ece9c6469b161ee931f2d1bb61168",
   "versiones": {

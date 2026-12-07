@@ -79,20 +79,39 @@ partición. Así se evita fuga de información.
 eliminó ninguno: eliminarlos sesgaría la muestra y perdería hogares sin personas
 de 15 a 64, que son justamente un grupo de interés.
 
-## 5. Outliers: se conservan
+## 5. Atípicos: criterio explícito, no eliminación
+
+No hay un “atípico absoluto”. Se declara un criterio principal y varios chequeos
+complementarios; **ningún hogar se elimina**.
+
+| Criterio | Límites / casos | Decisión |
+|---|---|---|
+| **IQR 1,5 en `log_gasto_pc`** | 264 (81 bajos, 183 altos) | Criterio principal; se conservan y se prueba sensibilidad |
+| IQR 1,5 en `gasto_pc_mes` (S/) | 1 927 (todos altos) | Detecta la cola alta; se conservan |
+| Percentiles 0,5 y 99,5 | 340 (170 y 170) | Chequeo no paramétrico |
+| Gasto per cápita < S/ 50 | 4 | Bandera de revisión |
+| Gasto per cápita < S/ 100 | 63 | Bandera de revisión |
 
 | Concepto | Valor |
 |---|---:|
 | Gasto per cápita mínimo | S/ 33,90 |
 | Gasto per cápita mediano | S/ 660,56 |
 | Gasto per cápita máximo | S/ 10 746,71 |
-| Outliers del log target (regla 1,5 × IQR) | 264 (0,78 %) |
-| Outliers en soles (regla 1,5 × IQR) | 1 927 (5,7 %) |
 | Outliers eliminados | **0** |
 
-No se recorta el target: los gastos altos son plausibles y el logaritmo reduce su
-influencia. El efecto de la cola alta se reporta con el MAE en soles y con el
-análisis de casos individuales.
+**Caso S/ 34.** El hogar `009121-259-11` (Sierra Sur, Puno, 2 miembros) declara
+S/ 813,53 de gasto anual, equivalentes a S/ 67,79 mensuales y **S/ 33,90 per
+cápita**. Su ingreso per cápita es S/ 291,44 y su NBI es 0. No es un problema de
+tamaño del hogar: el gasto per cápita ya divide entre miembros. Es un caso
+extremo de bajo gasto, probablemente por subreporte o consumo atípico; queda
+marcado por el criterio IQR log y se conserva para no sesgar la distribución.
+
+Se probó el modelo sin los 223 casos de entrenamiento fuera del IQR log y sin los
+3 casos de entrenamiento con gasto < S/ 50. La primera variante mejora el RMSE en
+0,0006 (0,3312 frente a 0,3318); la segunda lo deja en 0,3319. Ambas diferencias
+son menores que la variación entre pliegues y no compensan el sesgo de eliminar
+hogares por el valor del target. Por eso se conservan y se reportan como banderas
+de revisión.
 
 ## 6. Partición: por qué dos grupos
 

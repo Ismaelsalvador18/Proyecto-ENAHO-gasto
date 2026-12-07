@@ -1,0 +1,6 @@
+criterio,limite_inferior,limite_superior,n_bajos,n_altos,n_total,decision
+"IQR 1,5 en log_gasto_pc",4.66693888069115,8.326981732736355,81,183,264,Criterio principal; se conservan y se prueba sensibilidad
+"IQR 1,5 en gasto_pc_mes (S/)",-522.5671620686851,1990.0498979356555,0,1927,1927,Detecta la cola alta; se conservan
+"Percentiles 0,5 y 99,5 de gasto_pc_mes",122.27879638671884,4233.564453124927,170,170,340,Chequeo no paramétrico; se conservan
+Gasto per cápita < S/ 50,50.0,,4,0,4,Bandera de revisión; no se elimina
+Gasto per cápita < S/ 100,100.0,,63,0,63,Bandera de revisión; no se elimina

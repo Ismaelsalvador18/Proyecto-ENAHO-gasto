@@ -75,6 +75,28 @@ de entrenamiento; la prueba no participa en ninguna decisión. No se usa un terc
 grupo de validación porque repetiría la comparación de la validación cruzada y
 reduciría los datos disponibles para ajustar.
 
+### Atípicos: criterio explícito
+
+No hay un “atípico absoluto”: se declara un criterio y se prueba su sensibilidad.
+El criterio principal es **IQR 1,5 en `log_gasto_pc`**, porque es la escala que se
+modela y porque detecta las dos colas. Los chequeos complementarios son el IQR en
+soles, los percentiles 0,5/99,5 y las banderas de gasto < S/ 50 y < S/ 100.
+
+| Criterio | Casos | Decisión |
+|---|---:|---|
+| IQR 1,5 en `log_gasto_pc` | 264 (81 bajos, 183 altos) | Se conservan; sensibilidad |
+| IQR 1,5 en `gasto_pc_mes` | 1 927 (cola alta) | Se conservan |
+| Percentiles 0,5 y 99,5 | 340 | Chequeo no paramétrico |
+| Gasto per cápita < S/ 50 | 4 | Bandera de revisión |
+| Gasto per cápita < S/ 100 | 63 | Bandera de revisión |
+
+**Ningún hogar se elimina.** El caso más bajo es el hogar `009121-259-11`
+(Sierra Sur, Puno, 2 miembros): S/ 813,53 de gasto anual, S/ 67,79 mensuales y
+**S/ 33,90 per cápita**, con ingreso per cápita de S/ 291,44. No es un problema de
+tamaño del hogar —el gasto per cápita ya divide entre miembros— y queda marcado
+por el criterio IQR. Se conserva para no sesgar la distribución y se reporta la
+sensibilidad sin outliers.
+
 ## Modelos comparados
 
 Se comparan los cinco modelos de la rúbrica con el mismo conjunto de variables,
@@ -165,14 +187,18 @@ MLP es más barato; si se prioriza el mínimo error en prueba, el SVR.
 |---|---:|---:|---:|
 | Principal (MLP) | 0,3318 | 0,7684 | S/ 207 |
 | Sin `log_ingreso_pc` | 0,4190 | 0,6307 | S/ 270 |
-| Sin outliers extremos del target | 0,3312 | 0,7692 | S/ 209 |
+| Sin outliers IQR del log | 0,3312 | 0,7692 | S/ 209 |
+| Sin gasto per cápita < S/ 50 | 0,3319 | 0,7683 | S/ 208 |
 | Ponderado por `FACTOR07` | 0,3377 | 0,7444 | — |
 | Retransformación con smearing | 0,3318 | 0,7684 | S/ 208 |
 
 Sin ingreso, el R² baja de 0,768 a 0,631: el ingreso es el predictor dominante,
 pero las características estructurales solas siguen explicando una parte
-importante. Excluir el 1 % extremo del target no cambia el resultado, lo que
-respalda la decisión de conservar los outliers.
+importante. Excluir los outliers IQR del log mejora el RMSE en 0,0006 (0,3312
+frente a 0,3318); excluir los casos con gasto < S/ 50 lo deja en 0,3319. La
+mejora es marginal, menor que la desviación entre pliegues, y no compensa el
+sesgo de eliminar hogares por el valor del target. Eso respalda conservarlos como
+banderas de revisión.
 
 ## Errores por segmento
 

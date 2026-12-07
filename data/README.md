@@ -46,8 +46,9 @@ data/
 
 - 33 886 hogares de entrada → 33 886 de salida. **No se eliminaron hogares.**
 - 0 claves duplicadas, 0 target inválido, 0 gasto ≤ 0, 0 hogares sin miembros.
-- 264 outliers del log del target retenidos (0,78 %); 1 927 por la regla IQR en
-  soles (5,7 %). No se recorta el target.
+- Criterio principal de atípicos: IQR 1,5 en el log del target (264 casos: 81
+  bajos y 183 altos); complementos IQR en soles (1 927), percentiles 0,5/99,5
+  (340) y banderas < S/ 50 (4) y < S/ 100 (63). No se elimina ningún hogar.
 - Faltantes estructurales imputados dentro del `Pipeline`, no en el CSV.
 - Partición **80/20** por conglomerado (27 120 entrenamiento / 6 766 prueba),
   con 0 intersecciones.

@@ -11,10 +11,11 @@ resultados/
 ├── metricas/
 │   ├── auditoria_limpieza.csv       # controles de filas, target, outliers
 │   ├── faltantes_por_columna.csv    # % de faltantes por variable
+│   ├── atipicos_criterios.csv       # criterios, límites y conteos
 │   ├── ajuste_hiperparametros.csv   # todas las configuraciones evaluadas
 │   ├── comparacion_modelos.csv      # los cinco modelos en CV out-of-fold
 │   ├── evaluacion_prueba.csv        # los cinco modelos + línea base en prueba
-│   ├── sensibilidad.csv             # sin ingreso, sin outliers, ponderado, smearing
+│   ├── sensibilidad.csv             # sin ingreso, sin outliers, < S/ 50, ponderado, smearing
 │   ├── importancia_variables.csv    # permutación
 │   ├── errores_dominio.csv          # RMSE/R² por dominio
 │   ├── errores_quintil.csv          # RMSE/R² por quintil de ingreso
@@ -36,10 +37,11 @@ resultados/
 |---|---:|---|---|
 | `metricas/auditoria_limpieza.csv` | 21 | Filas, duplicados, target, faltantes y outliers | Auditoría |
 | `metricas/faltantes_por_columna.csv` | 55 | Porcentaje de faltantes por variable | Limpieza |
+| `metricas/atipicos_criterios.csv` | 5 | Criterios, límites y conteos de atípicos | Auditoría |
 | `metricas/ajuste_hiperparametros.csv` | 63 | RMSE CV y train de cada configuración evaluada | Evidencia de tuning |
 | `metricas/comparacion_modelos.csv` | 5 | RMSE/R² de CV, métricas out-of-fold, parámetros, tiempos y pliegues ganados | Comparación |
 | `metricas/evaluacion_prueba.csv` | 6 | MSE/RMSE/MAE/R², intervalos bootstrap y métricas en soles | Evaluación final |
-| `metricas/sensibilidad.csv` | 5 | Principal, sin ingreso, sin outliers, ponderado y smearing | Robustez |
+| `metricas/sensibilidad.csv` | 6 | Principal, sin ingreso, sin outliers IQR, sin gasto < S/ 50, ponderado y smearing | Robustez |
 | `metricas/importancia_variables.csv` | 43 | Importancia por permutación | Interpretación |
 | `metricas/errores_dominio.csv` | 8 | RMSE/R² por dominio | Errores |
 | `metricas/errores_quintil.csv` | 5 | RMSE/R² por quintil de ingreso | Errores |
