@@ -183,6 +183,14 @@ pliegues; no se puede afirmar que uno sea claramente superior. La selección se
 hizo con validación cruzada, antes de mirar la prueba. Si se prioriza el costo, el
 MLP es más barato; si se prioriza el mínimo error en prueba, el SVR.
 
+**Estabilidad del orden.** La brecha de 0,0006 en la CV es menor que la
+variabilidad entre pliegues, así que no alcanza para declarar un ganador
+absoluto. El anexo `notebooks/03_estabilidad.ipynb` repite 10 particiones
+80/20 por conglomerado con los hiperparámetros fijos: **SVR gana 10/10**,
+OLS queda segundo y MLP tercero. La prueba también favorece a SVR por
+0,0009. Por robustez, el modelo recomendado para producción es **SVR**;
+el notebook principal conserva la lectura clásica de la CV.
+
 ## Sensibilidad
 
 | Variante | RMSE en log | R² | MAE en soles |
@@ -262,7 +270,8 @@ proyecto-enaho-gasto/
 │   ├── origen_datos.md          # fuente, llaves y transformaciones
 │   └── limpieza_datos.md        # auditoría de filas, faltantes, outliers y split
 ├── notebooks/
-│   ├── 01_desarrollo.ipynb      # notebook ejecutado (único versionado)
+│   ├── 01_desarrollo.ipynb      # notebook ejecutado del análisis principal
+│   ├── 03_estabilidad.ipynb     # anexo: 10 reparticiones GroupShuffleSplit
 │   └── figuras/                 # figuras principales del análisis
 │       └── archivo/             # figuras complementarias y diagnóstico
 ├── scripts/
@@ -314,6 +323,7 @@ Están en `notebooks/figuras/archivo/` y se conservan para trazabilidad:
 | `calibracion_por_100_grupos.png` | Calibración por 100 percentiles de gasto real (prueba) |
 | `errores_por_grupo_modelos.png` | RMSE por dominio y por quintil de ingreso, cinco modelos |
 | `impacto_quitar_variables.png` | Aumento de RMSE al quitar bloques de variables |
+| `estabilidad_groupshuffle.png` | Estabilidad nivel 2: RMSE medio y puesto en 10 reparticiones |
 | `ecdf_errores.png` | ECDF del error absoluto |
 | `error_por_dominio.png` | RMSE por dominio |
 
@@ -333,13 +343,16 @@ python scripts/01_descargar_enaho.py
 # 2. Construir la base, el diccionario y la partición 80/20
 python scripts/02_construir_dataset.py
 
-# 3. Ejecutar el notebook
+# 3. Ejecutar el notebook principal
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_desarrollo.ipynb
 
-# 4. Regenerar la figura de prueba y los casos desde las predicciones
+# 4. Anexo de estabilidad (10 reparticiones por conglomerado)
+jupyter nbconvert --to notebook --execute --inplace notebooks/03_estabilidad.ipynb
+
+# 5. Regenerar la figura de prueba y los casos desde las predicciones
 python scripts/03_generar_resultados.py
 
-# 5. Diagnóstico de profundidad del MLP (opcional, solo entrenamiento)
+# 6. Diagnóstico de profundidad del MLP (opcional, solo entrenamiento)
 python scripts/04_diagnostico_capas_mlp.py
 ```
 

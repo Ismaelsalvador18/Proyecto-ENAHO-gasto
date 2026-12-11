@@ -22,6 +22,8 @@ resultados/
 │   ├── errores_quintil.csv          # RMSE/R² por quintil de ingreso
 │   ├── calibracion_deciles.csv      # promedio real vs predicho por decil
 │   ├── escalamiento.csv             # tiempo de ajuste vs tamaño de muestra
+│   ├── estabilidad_groupshuffle.csv # 10 reparticiones × 5 modelos
+│   ├── estabilidad_groupshuffle_resumen.csv # media, sd y victorias
 │   └── archivo/
 │       ├── prueba_capas_mlp.csv     # diagnóstico de profundidad del MLP
 │       └── impacto_quitar_variables.csv # aumento de RMSE al quitar variables
@@ -50,6 +52,8 @@ resultados/
 | `metricas/errores_quintil.csv` | 5 | RMSE/R² por quintil de ingreso | Errores |
 | `metricas/calibracion_deciles.csv` | 10 | Promedio real vs predicho por decil | Calibración |
 | `metricas/escalamiento.csv` | 25 | Tiempo de ajuste y predicción por tamaño | Costo |
+| `metricas/estabilidad_groupshuffle.csv` | 50 | RMSE de 5 modelos en 10 reparticiones | Estabilidad |
+| `metricas/estabilidad_groupshuffle_resumen.csv` | 5 | Media, sd, victorias y ranking | Estabilidad |
 | `metricas/archivo/prueba_capas_mlp.csv` | 7 | RMSE CV de arquitecturas de 1 a 4 capas ocultas | Diagnóstico (no final) |
 | `metricas/archivo/impacto_quitar_variables.csv` | 6 | Aumento de RMSE al quitar variables | Respaldo |
 | `predicciones/predicciones_prueba.csv` | 6 766 | Predicción de los cinco modelos por hogar de prueba | Predicciones |
@@ -62,6 +66,7 @@ resultados/
 ```bash
 python scripts/02_construir_dataset.py
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_desarrollo.ipynb
+jupyter nbconvert --to notebook --execute --inplace notebooks/03_estabilidad.ipynb
 python scripts/03_generar_resultados.py
 ```
 
