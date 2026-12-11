@@ -75,8 +75,8 @@
     "rmse_soles": 346.78492688249145
   },
   "vectores_soporte": 13833,
-  "tiempo_ajuste_final_s": 9.046020984649658,
-  "tiempo_prediccion_final_s": 0.05991935729980469,
+  "tiempo_ajuste_final_s": 5.9465038776397705,
+  "tiempo_prediccion_final_s": 0.046208858489990234,
   "n_predictores": 43,
   "hash_base": "29fe95dfcec1a500456c183cc2a639cc991ece9c6469b161ee931f2d1bb61168",
   "versiones": {
@@ -84,6 +84,6 @@
     "pandas": "3.1.1",
     "numpy": "2.5.5",
     "scikit_learn": "1.9.1",
-    "plataforma": "Linux-7.0.0-44-generic-x86_64-desconocido-with-glibc2.43"
+    "plataforma": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43"
   }
 }

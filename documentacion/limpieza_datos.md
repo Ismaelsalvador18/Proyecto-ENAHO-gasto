@@ -131,8 +131,10 @@ datos disponibles para entrenar. Con dos grupos:
 - **Prueba → medición final.** Se usa una sola vez, después de congelar la
   decisión. No se usa para elegir variables, modelos ni hiperparámetros.
 
-La separación es por **conglomerado**, no por hogar, para que hogares vecinos no
-queden en grupos distintos. Las intersecciones son cero. El test se evalúa una
+La unidad de split es el **conglomerado** (`CONGLOME`): todos los hogares de un
+conglomerado caen en el mismo lado. No se divide por hogar ni por departamento.
+El **dominio** se usa solo para estratificar; no es la unidad de split. Las
+intersecciones son cero. El test se evalúa una
 sola vez a los cinco modelos para reportar; la selección se hizo antes, con la
 validación cruzada.
 

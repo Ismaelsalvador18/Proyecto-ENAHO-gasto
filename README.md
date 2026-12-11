@@ -60,7 +60,7 @@ construye con [`scripts/02_construir_dataset.py`](scripts/02_construir_dataset.p
 |---|---|
 | Población | Hogares ENAHO 2023 con gasto positivo, al menos un miembro e ingreso positivo |
 | Predictores | Composición, jefe, educación, empleo, vivienda, servicios, dominio, departamento, mes y log del ingreso per cápita |
-| Separación | **80 % entrenamiento / 20 % prueba**, por conglomerado y estratificada por dominio; semilla 42 |
+| Separación | **80 % entrenamiento / 20 % prueba** por **conglomerado** (`CONGLOME`), estratificada por **dominio**; no se divide por hogar ni por departamento; semilla 42 |
 | Validación interna | `GroupKFold` de **5 pliegues** por conglomerado, solo en entrenamiento |
 | Métrica principal | RMSE en la escala logarítmica |
 | Desempate | MAE |
@@ -68,9 +68,11 @@ construye con [`scripts/02_construir_dataset.py`](scripts/02_construir_dataset.p
 | Prueba | Una sola evaluación, después de fijar el modelo |
 | Alcance | Asociación predictiva, no causalidad |
 
-La separación por conglomerado evita que hogares vecinos —entrevistados por el
-mismo encuestador— queden repartidos entre entrenamiento y prueba. La
-comparación de modelos se hace con predicciones **out-of-fold** dentro del 80 %
+La separación se hace por **conglomerado** (`CONGLOME`), no por hogar ni por
+departamento: todos los hogares de un conglomerado caen en el mismo lado. El
+**dominio** solo se usa para estratificar. Así se evita que hogares vecinos
+—entrevistados por el mismo encuestador— queden repartidos entre entrenamiento y
+prueba. La comparación de modelos se hace con predicciones **out-of-fold** dentro del 80 %
 de entrenamiento; la prueba no participa en ninguna decisión. No se usa un tercer
 grupo de validación porque repetiría la comparación de la validación cruzada y
 reduciría los datos disponibles para ajustar.
@@ -288,6 +290,9 @@ Están en `notebooks/figuras/`:
 | `tuning_mlp.png` | Heatmap arquitectura × regularización |
 | `comparacion_modelos.png` | Barras de RMSE y R² con error bars |
 | `comparacion_predicciones.png` | Predicciones out-of-fold de los cinco modelos |
+| `comparacion_predicciones_prueba.png` | Predicciones de los cinco modelos en prueba |
+| `comparacion_predicciones_prueba_gauss.png` | Misma predicción con KDE gaussiano y barra de densidad |
+| `comparacion_predicciones_prueba_gauss_elipse.png` | Modelo gaussiano bivariado: elipses 1σ y 2σ |
 | `cv_vs_prueba.png` | RMSE y R² en CV vs prueba |
 | `residuos_prueba.png` | Residuos, dispersión y QQ-plot |
 | `calibracion_deciles.png` | Calibración por deciles |
@@ -305,7 +310,10 @@ Están en `notebooks/figuras/archivo/` y se conservan para trazabilidad:
 | `tuning_knn.png` | RMSE vs número de vecinos |
 | `tuning_svr.png` | Heatmap C × epsilon |
 | `ranking_pliegues.png` | Estabilidad nivel 1: puesto por pliegue |
-| `real_vs_predicho_prueba.png` | Los cinco modelos sobre 60 hogares de prueba |
+| `calibracion_por_decil_modelos.png` | Calibración por deciles de gasto real (prueba) |
+| `calibracion_por_100_grupos.png` | Calibración por 100 percentiles de gasto real (prueba) |
+| `errores_por_grupo_modelos.png` | RMSE por dominio y por quintil de ingreso, cinco modelos |
+| `impacto_quitar_variables.png` | Aumento de RMSE al quitar bloques de variables |
 | `ecdf_errores.png` | ECDF del error absoluto |
 | `error_por_dominio.png` | RMSE por dominio |
 

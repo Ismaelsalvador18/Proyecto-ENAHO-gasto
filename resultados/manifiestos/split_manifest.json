@@ -4,6 +4,9 @@
   "target": "log(GASHOG2D / 12 / MIEPERHO)",
   "semilla": 42,
   "metodo_split": "Partición por conglomerado, estratificada por dominio",
+  "unidad_split": "CONGLOME (conglomerado)",
+  "estratificacion": "dominio_predominante del conglomerado",
+  "no_divide_por": "hogar ni departamento; el dominio solo se usa para estratificar",
   "fraccion_prueba": 0.2,
   "filas": 33886,
   "columnas": 55,
@@ -14,6 +17,28 @@
   "conglomerados_por_split": {
     "entrenamiento": 4287,
     "prueba": 1072
+  },
+  "balance_dominio": {
+    "entrenamiento": {
+      "Costa Centro": 2584,
+      "Costa Norte": 3896,
+      "Costa Sur": 1875,
+      "Lima Metropolitana": 3291,
+      "Selva": 5740,
+      "Sierra Centro": 4490,
+      "Sierra Norte": 1621,
+      "Sierra Sur": 3623
+    },
+    "prueba": {
+      "Costa Centro": 670,
+      "Costa Norte": 966,
+      "Costa Sur": 453,
+      "Lima Metropolitana": 821,
+      "Selva": 1420,
+      "Sierra Centro": 1132,
+      "Sierra Norte": 401,
+      "Sierra Sur": 903
+    }
   },
   "auditoria": {
     "duplicados_clave": 0,

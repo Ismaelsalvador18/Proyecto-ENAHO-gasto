@@ -302,27 +302,51 @@ datos = datos.rename(columns={
 # ---------------------------------------------------------------------------
 # 7. Separación por conglomerado (evita fuga entre hogares vecinos)
 # ---------------------------------------------------------------------------
-conglomerados = (
-    datos.groupby("CONGLOME", as_index=False)["dominio"]
-    .agg(lambda s: s.mode().iloc[0])
-    .rename(columns={"CONGLOME": "conglome", "dominio": "dominio_predominante"})
-)
-entrenamiento_cg, prueba_cg = train_test_split(
-    conglomerados,
-    test_size=FRACCION_PRUEBA,
-    stratify=conglomerados["dominio_predominante"],
-    random_state=SEMILLA,
-)
+# Unidad de split: CONGLOME. Todos los hogares de un conglomerado caen en el
+# mismo lado. No se divide por hogar, por departamento ni por región.
+# Estratificación: dominio_predominante del conglomerado (los 8 dominios ENAHO).
+# El 80/20 se aplica a la lista de 5 359 conglomerados; los hogares resultantes
+# son una consecuencia del tamaño desigual de cada conglomerado.
+def construir_split_por_conglomerado(datos, fraccion_prueba, semilla):
+    conglomerados = (
+        datos.groupby("CONGLOME", as_index=False)
+        .agg(
+            dominio_predominante=("dominio", lambda s: s.mode().iloc[0]),
+            n_dominios=("dominio", "nunique"),
+            hogares=("clave_hogar", "size"),
+        )
+        .rename(columns={"CONGLOME": "conglome"})
+    )
+    entrenamiento_cg, prueba_cg = train_test_split(
+        conglomerados,
+        test_size=fraccion_prueba,
+        stratify=conglomerados["dominio_predominante"],
+        random_state=semilla,
+    )
+    mapa_split = {}
+    for nombre, bloque in [
+        ("entrenamiento", entrenamiento_cg),
+        ("prueba", prueba_cg),
+    ]:
+        mapa_split.update({cg: nombre for cg in bloque["conglome"]})
+    datos["split"] = datos["CONGLOME"].map(mapa_split)
+    assert datos["split"].notna().all(), "Hay conglomerados sin asignación de split."
+    assert not (
+        set(entrenamiento_cg["conglome"]) & set(prueba_cg["conglome"])
+    ), "Un conglomerado quedó en entrenamiento y prueba."
+    return datos, entrenamiento_cg, prueba_cg, conglomerados, mapa_split
 
-mapa_split = {}
-for nombre, bloque in [
-    ("entrenamiento", entrenamiento_cg),
-    ("prueba", prueba_cg),
-]:
-    mapa_split.update({cg: nombre for cg in bloque["conglome"]})
 
-datos["split"] = datos["CONGLOME"].map(mapa_split)
-assert datos["split"].notna().all(), "Hay conglomerados sin asignación de split."
+datos, entrenamiento_cg, prueba_cg, conglomerados, mapa_split = (
+    construir_split_por_conglomerado(datos, FRACCION_PRUEBA, SEMILLA)
+)
+balance_split = pd.crosstab(datos["dominio"], datos["split"], margins=True)
+balance_split = balance_split[["entrenamiento", "prueba", "All"]]
+balance_split.to_csv(METRICAS / "balance_split.csv", encoding="utf-8")
+
+print(f"Conglomerados con más de un dominio: {(conglomerados['n_dominios'] > 1).sum()}")
+print(f"Conglomerados train/test: {len(entrenamiento_cg):,} / {len(prueba_cg):,}")
+print(balance_split.to_string())
 
 # ---------------------------------------------------------------------------
 # 8. Guardar
@@ -558,6 +582,9 @@ manifiesto = {
     "target": "log(GASHOG2D / 12 / MIEPERHO)",
     "semilla": SEMILLA,
     "metodo_split": "Partición por conglomerado, estratificada por dominio",
+    "unidad_split": "CONGLOME (conglomerado)",
+    "estratificacion": "dominio_predominante del conglomerado",
+    "no_divide_por": "hogar ni departamento; el dominio solo se usa para estratificar",
     "fraccion_prueba": FRACCION_PRUEBA,
     "filas": int(len(datos)),
     "columnas": len(columnas_salida),
@@ -568,6 +595,10 @@ manifiesto = {
     "conglomerados_por_split": {
         "entrenamiento": int(len(entrenamiento_cg)),
         "prueba": int(len(prueba_cg)),
+    },
+    "balance_dominio": {
+        split: {dominio: int(valor) for dominio, valor in fila.items()}
+        for split, fila in balance_split.drop(columns="All").drop(index="All").to_dict().items()
     },
     "auditoria": {
         "duplicados_clave": int(datos["clave_hogar"].duplicated().sum()),

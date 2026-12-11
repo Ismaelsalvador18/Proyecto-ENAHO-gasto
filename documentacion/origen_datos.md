@@ -207,9 +207,10 @@ partición, dentro de un `Pipeline` de scikit-learn.
 
 ## Separación de datos
 
-La partición se hace por **conglomerado**, no por hogar, para evitar que hogares
-vecinos queden en entrenamiento y prueba a la vez. Se estratifica por dominio
-geográfico y se usa semilla 42.
+La unidad de split es el **conglomerado** (`CONGLOME`): todos los hogares de un
+conglomerado caen en el mismo lado. No se divide por hogar ni por departamento.
+El **dominio** se usa solo para estratificar; no es la unidad de split. Se usa
+semilla 42.
 
 | Partición | Hogares | Conglomerados |
 |---|---:|---:|
@@ -239,6 +240,7 @@ estable que un único 15 % de validación. La prueba sigue siendo ciega.
 | `data/processed/enaho_2023_hogares.csv` | Base de modelado limpia (33 886 × 55) |
 | `documentacion/diccionario_variables.csv` | Diccionario de las 55 variables |
 | `resultados/manifiestos/split_manifest.json` | Semilla, tamaños, auditoría y hash |
+| `resultados/metricas/balance_split.csv` | Hogares por dominio y partición |
 | `resultados/metricas/auditoria_limpieza.csv` | Controles de filas, target y outliers |
 | `resultados/metricas/faltantes_por_columna.csv` | Porcentaje de faltantes por variable |
 | `resultados/metricas/atipicos_criterios.csv` | Criterios, límites y conteos de atípicos |
