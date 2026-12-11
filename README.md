@@ -215,7 +215,7 @@ banderas de revisión.
 El error es menor en Costa Centro (RMSE 0,267) y Costa Norte (0,294), y mayor en
 Sierra Centro (0,370), Sierra Sur (0,349) y Sierra Norte (0,345). Por quintil de
 ingreso, el RMSE más alto aparece en Q1 (0,350) y el R² más bajo en Q2 y Q3
-(0,244); en Q5 sube a 0,544. La calibración por deciles sigue la diagonal, con una
+(0,244); en Q5 sube a 0,544. La calibración por deciles (diagnóstico auxiliar) sigue la diagonal, con una
 ligera subestimación en la cola alta. Esas diferencias son la principal línea de
 mejora, por ejemplo con modelos por dominio o variables locales.
 
@@ -303,8 +303,7 @@ Están en `notebooks/figuras/`:
 | `comparacion_predicciones_prueba_gauss.png` | Misma predicción con KDE gaussiano y barra de densidad |
 | `comparacion_predicciones_prueba_gauss_elipse.png` | Modelo gaussiano bivariado: elipses 1σ y 2σ |
 | `cv_vs_prueba.png` | RMSE y R² en CV vs prueba |
-| `residuos_prueba.png` | Residuos, dispersión y QQ-plot |
-| `calibracion_deciles.png` | Calibración por deciles |
+| `residuos_prueba.png` | Distribución de residuos y residuo contra predicción |
 | `importancia_variables.png` | Importancia por permutación |
 | `escalamiento.png` | Tiempo de ajuste vs tamaño de muestra |
 
@@ -318,6 +317,7 @@ Están en `notebooks/figuras/archivo/` y se conservan para trazabilidad:
 | `ingreso_vs_gasto.png` | Relación ingreso-gasto en log |
 | `tuning_knn.png` | RMSE vs número de vecinos |
 | `tuning_svr.png` | Heatmap C × epsilon |
+| `calibracion_deciles.png` | Calibración por deciles de predicción (diagnóstico) |
 | `ranking_pliegues.png` | Estabilidad nivel 1: puesto por pliegue |
 | `calibracion_por_decil_modelos.png` | Calibración por deciles de gasto real (prueba) |
 | `calibracion_por_100_grupos.png` | Calibración por 100 percentiles de gasto real (prueba) |

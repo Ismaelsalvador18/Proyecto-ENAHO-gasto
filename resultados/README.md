@@ -50,7 +50,7 @@ resultados/
 | `metricas/importancia_variables.csv` | 43 | Importancia por permutación | Interpretación |
 | `metricas/errores_dominio.csv` | 8 | RMSE/R² por dominio | Errores |
 | `metricas/errores_quintil.csv` | 5 | RMSE/R² por quintil de ingreso | Errores |
-| `metricas/calibracion_deciles.csv` | 10 | Promedio real vs predicho por decil | Calibración |
+| `metricas/calibracion_deciles.csv` | 10 | Promedio real vs predicho por decil | Diagnóstico auxiliar |
 | `metricas/escalamiento.csv` | 25 | Tiempo de ajuste y predicción por tamaño | Costo |
 | `metricas/estabilidad_groupshuffle.csv` | 50 | RMSE de 5 modelos en 10 reparticiones | Estabilidad |
 | `metricas/estabilidad_groupshuffle_resumen.csv` | 5 | Media, sd, victorias y ranking | Estabilidad |
